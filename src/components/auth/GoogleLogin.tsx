@@ -1,0 +1,66 @@
+import React from 'react';
+import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
+import { googleSignIn } from '../../services/authService';
+import { useNavigate } from 'react-router-dom';
+
+interface GoogleLoginButtonProps {
+  role: 'superadmin' | 'banquetadmin';
+  onError?: (error: string) => void;
+}
+
+const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({ role, onError }) => {
+  const navigate = useNavigate();
+
+  const handleSuccess = async (credentialResponse: CredentialResponse) => {
+    try {
+      if (!credentialResponse.credential) {
+        throw new Error('No credential received');
+      }
+
+      const res = await googleSignIn(credentialResponse.credential, role);
+      
+      if (res.token) {
+        // Store token and user info
+        localStorage.setItem('authToken', res.token);
+        localStorage.setItem('userRole', role);
+        if (res.user) {
+          localStorage.setItem('userEmail', res.user.email);
+          localStorage.setItem('userName', res.user.name);
+        }
+        
+        // Redirect to dashboard
+        navigate('/dashboard');
+      } else {
+        const errorMsg = res.error || 'Google sign-in failed';
+        console.error(errorMsg);
+        onError?.(errorMsg);
+      }
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Error during Google sign-in';
+      console.error('Error during Google sign-in:', err);
+      onError?.(errorMsg);
+    }
+  };
+
+  const handleError = () => {
+    const errorMsg = 'Google Login Failed';
+    console.error(errorMsg);
+    onError?.(errorMsg);
+  };
+
+  return (
+    <div className="w-full">
+      <GoogleLogin
+        onSuccess={handleSuccess}
+        onError={handleError}
+        text="signin_with"
+        shape="rectangular"
+        theme="outline"
+        size="large"
+        width={400}
+      />
+    </div>
+  );
+};
+
+export default GoogleLoginButton;
