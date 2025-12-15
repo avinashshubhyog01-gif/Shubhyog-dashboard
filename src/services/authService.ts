@@ -1,0 +1,37 @@
+export const sendOtp = async (role: 'superadmin' | 'banquetadmin', mobile: string) => {
+  const response = await fetch(`/auth/${role}/request-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile }),
+  });
+  return response.json();
+};
+
+export const verifyOtp = async (role: 'superadmin' | 'banquetadmin', mobile: string, otp: string) => {
+  const response = await fetch(`/auth/${role}/verify-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mobile, otp }),
+  });
+  return response.json();
+};
+
+export const googleSignIn = async (tokenId: string, role: string) => {
+  try {
+    const response = await fetch('/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokenId, role }),
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Google sign-in failed');
+    }
+    
+    return response.json();
+  } catch (error) {
+    console.error('googleSignIn error:', error);
+    throw error;
+  }
+};
