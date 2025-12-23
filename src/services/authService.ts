@@ -1,8 +1,10 @@
 export const sendOtp = async (role: 'superadmin' | 'banquetadmin', mobile: string) => {
+  const body: any = { mobile };
+  if (role === 'banquetadmin') body.otpLength = 6;
   const response = await fetch(`/auth/${role}/request-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mobile }),
+    body: JSON.stringify(body),
   });
   return response.json();
 };

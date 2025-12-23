@@ -35,10 +35,12 @@ export function Login() {
         try {
             const response = await sendOtp(role, inputValue); // API call to send OTP
             if (response.message) {
-                // Store OTP sent time
+                // Store OTP sent time and mobile/role in sessionStorage
                 sessionStorage.setItem(`otp_sent_${inputValue}_${role}`, Date.now().toString());
-                // Navigate to OTP entry page
-                window.location.href = `/otp?role=${role}&mobile=${inputValue}`;
+                sessionStorage.setItem('login_mobile', inputValue);
+                sessionStorage.setItem('login_role', role);
+                // Navigate to OTP entry page (no mobile in URL)
+                window.location.href = `/otp?role=${role}`;
             } else {
                 setErrorMessage(response.error || 'Failed to send OTP.');
             }
@@ -129,9 +131,9 @@ export function Login() {
                         />
                         <span className="text-sm">Remember Me</span>
                     </label>
-                    <Link to="/forgot" className="text-sm text-red-500 font-medium">
+                    {/* <Link to="/forgot" className="text-sm text-red-500 font-medium">
                         Forgot Password?
-                    </Link>
+                    </Link> */}
                 </div>
 
                 {/* Submit Button */}
