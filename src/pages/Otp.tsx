@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { verifyOtp, sendOtp } from '../services/authService';
+import { useAuth } from '../context/AuthContext';
 
 export function Otp() {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
+    const { setRole } = useAuth();
     const role = searchParams.get('role') as 'superadmin' | 'banquetadmin';
     const mobile = searchParams.get('mobile') || '';
     
@@ -98,8 +100,11 @@ export function Otp() {
         try {
             const response = await verifyOtp(role, mobile, otpString);
             if (response.token) {
-                // Store token in localStorage/sessionStorage
+                // Store token and set app role
                 localStorage.setItem('authToken', response.token);
+                // use AuthContext to set role reactively
+                setRole(role);
+                // Also keep legacy key for compatibility
                 localStorage.setItem('userRole', role);
                 
                 // Redirect to dashboard
