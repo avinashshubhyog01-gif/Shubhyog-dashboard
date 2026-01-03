@@ -4,7 +4,8 @@ import './index.css'
 import App from './App.tsx'
 import { BrowserRouter } from 'react-router-dom'
 import { GoogleOAuthProvider } from '@react-oauth/google'
-import { environment } from './environments/environment';
+import { AuthProvider } from './context/AuthContext.tsx'
+import { environment } from './environments/environment.ts'
 
 const googleClientId = environment.googleClientId;
 
@@ -15,9 +16,11 @@ if (!googleClientId) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <GoogleOAuthProvider clientId={googleClientId}>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </AuthProvider>
     </GoogleOAuthProvider>
   </StrictMode>,
 )
