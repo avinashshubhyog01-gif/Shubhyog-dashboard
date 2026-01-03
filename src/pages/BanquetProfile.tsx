@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { 
   ArrowLeft, Phone, Mail, MapPin, ExternalLink, 
@@ -49,8 +49,7 @@ const mockProfile: ProfileData = {
 };
 
 export default function BanquetProfile() {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+    const navigate = useNavigate();
   const [data, setData] = useState(mockProfile);
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
