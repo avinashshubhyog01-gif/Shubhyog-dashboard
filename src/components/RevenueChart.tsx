@@ -12,7 +12,7 @@ import {
 const data = [
   { month: "Jan", revenue: 150000 },
   { month: "Feb", revenue: 220000 },
-  { month: "Mar", revenue: 390000 },
+  { month: "Mar", revenue: 380000 },
   { month: "Apr", revenue: 80000 },
   { month: "May", revenue: 160000 },
   { month: "Jun", revenue: 340000 },
@@ -21,7 +21,7 @@ const data = [
   { month: "Sep", revenue: 120000 },
   { month: "Oct", revenue: 300000 },
   { month: "Nov", revenue: 280000 },
-  { month: "Dec", revenue: 328000 },
+  { month: "Dec", revenue: 320000 },
 ];
 
 const RevenueChart = () => {
