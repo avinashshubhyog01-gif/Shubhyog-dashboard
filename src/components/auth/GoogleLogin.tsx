@@ -2,6 +2,7 @@ import React from 'react';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import { googleSignIn } from '../../services/authService';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 
 interface GoogleLoginButtonProps {
   role: 'superadmin' | 'banquetadmin';
@@ -10,6 +11,7 @@ interface GoogleLoginButtonProps {
 
 const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({ role, onError }) => {
   const navigate = useNavigate();
+  const { setRole } = useAuth();
 
   const handleSuccess = async (credentialResponse: CredentialResponse) => {
     try {
@@ -22,6 +24,8 @@ const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({ role, onError }) 
       if (res.token) {
         // Store token and user info
         localStorage.setItem('authToken', res.token);
+        // Set role in context and legacy key
+        setRole(role);
         localStorage.setItem('userRole', role);
         if (res.user) {
           localStorage.setItem('userEmail', res.user.email);
