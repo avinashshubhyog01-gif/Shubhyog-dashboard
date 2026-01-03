@@ -8,7 +8,8 @@ export function Otp() {
     const navigate = useNavigate();
     const { setRole } = useAuth();
     const role = searchParams.get('role') as 'superadmin' | 'banquetadmin';
-    const mobile = searchParams.get('mobile') || '';
+    // Get mobile from sessionStorage (not from URL)
+    const mobile = sessionStorage.getItem('login_mobile') || '';
     
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
     const [errorMessage, setErrorMessage] = useState('');

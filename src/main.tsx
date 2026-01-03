@@ -5,11 +5,12 @@ import App from './App.tsx'
 import { BrowserRouter } from 'react-router-dom'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 import { AuthProvider } from './context/AuthContext.tsx'
+import { environment } from './environments/environment.ts'
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const googleClientId = environment.googleClientId;
 
 if (!googleClientId) {
-  console.warn('VITE_GOOGLE_CLIENT_ID is not set. Google Sign-In will not work.');
+  console.warn('Google Client ID is not set in environment.ts. Google Sign-In will not work.');
 }
 
 createRoot(document.getElementById('root')!).render(
