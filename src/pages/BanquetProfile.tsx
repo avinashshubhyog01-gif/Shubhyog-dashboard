@@ -49,12 +49,8 @@ const mockProfile: ProfileData = {
 };
 
 export default function BanquetProfile() {
-<<<<<<< HEAD
-    const navigate = useNavigate();
-=======
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
   const [data, setData] = useState(mockProfile);
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);

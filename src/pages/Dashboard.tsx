@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-
-=======
 import React, { useState } from "react";
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
 import StatCard from "../components/StatCard";
 import RevenueChart from "../components/RevenueChart";
 import BookingTable from "../components/BookingTable";
@@ -10,11 +6,7 @@ import EventCalendar from "../components/EventCalender";
 import AllVenues from "../components/AllVenues";
 import UserTable from "../components/UserTable"; 
 import { useAuth } from "../context/AuthContext";
-<<<<<<< HEAD
-import { TrendingUp, MapPin, CalendarCheck, Users, ChevronDown, Download } from "lucide-react";
-=======
 import { TrendingUp, MapPin, CalendarCheck, Users, ChevronDown, Download, Check, X, FileText, Sparkles } from "lucide-react";
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
 import { useNavigate } from "react-router-dom";
 
 const Dashboard: React.FC = () => {
@@ -38,27 +30,11 @@ const Dashboard: React.FC = () => {
   const isSuperAdmin = String(rawRole).toLowerCase().includes('super');
 
   return (
-<<<<<<< HEAD
-    <div className="w-full space-y-6">
-=======
     <div className="w-full space-y-6 relative min-h-screen">
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
       
       {/* WELCOME SECTION */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-<<<<<<< HEAD
-          <h1 className="text-2xl font-bold text-gray-800">Hello, Anita</h1>
-          <p className="text-sm text-gray-500">Welcome back! Here's what's happening with your venues today.</p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition shadow-sm">
-            This Month <ChevronDown size={16} />
-          </button>
-          <button className="flex items-center gap-2 bg-red-500 hover:bg-red-600 text-white rounded-lg px-4 py-2 text-sm font-medium transition shadow-sm">
-            <Download size={16} /> Download
-=======
           <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Hello, Anita</h1>
           <p className="text-sm text-gray-500 font-medium italic">Welcome back! Here's the latest pulse of your venues.</p>
         </div>
@@ -75,24 +51,13 @@ const Dashboard: React.FC = () => {
           >
             {isDownloading ? <div className="h-4 w-4 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Download size={16} />}
             {isDownloading ? "Preparing..." : "Download Report"}
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
           </button>
         </div>
       </div>
 
-<<<<<<< HEAD
-      {/* DASHBOARD GRID */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* LEFT SECTION */}
-        <section className="lg:col-span-2 space-y-6 min-w-0">
-          
-          {/* STAT CARDS */}
-=======
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT SECTION */}
         <section className="lg:col-span-2 space-y-6 min-w-0">
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard title="Total Revenue" value="₹60,000" icon={TrendingUp} lastUpdated="Oct 2025" />
             <StatCard title="Total Venues" value="8,340" icon={MapPin} lastUpdated="Oct 2025" />
@@ -100,29 +65,6 @@ const Dashboard: React.FC = () => {
             <StatCard title="Guest Count" value="1,200" icon={Users} lastUpdated="Oct 2025" />
           </div>
 
-<<<<<<< HEAD
-          {/* CHART */}
-          <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
-            <RevenueChart />
-          </div>
-
-          {/* CONDITIONAL USER TABLE (Super Admin Only) */}
-          {isSuperAdmin && (
-            <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-               <div className="p-4 border-b border-gray-100 flex justify-between items-center">
-                  <h3 className="font-semibold text-gray-800">User Management</h3>
-                    <button
-              onClick={() => navigate("/users")}
-              className="inline-flex items-center px-3 py-1.5 bg-red-600 text-white text-sm rounded-md hover:bg-indigo-700"
-            >
-              See all
-            </button>
-               </div>
-               <div className="overflow-x-auto">
-                  <div className="min-w-[800px] md:min-w-full">
-                     <UserTable limit={5} /> 
-                  </div>
-=======
           <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-sm">
             <RevenueChart />
           </div>
@@ -141,23 +83,10 @@ const Dashboard: React.FC = () => {
                </div>
                <div className="overflow-x-auto">
                   <UserTable limit={5} /> 
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
                </div>
             </div>
           )}
 
-<<<<<<< HEAD
-          {/* BOOKING TABLE */}
-          <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-             <div className="p- border-b border-gray-100 flex justify-between items-center">
-                {/* <h3 className="font-semibold text-gray-800">Recent Bookings</h3> */}
-                
-             </div>
-             <div className="overflow-x-auto">
-                <div className="min-w-[800px] md:min-w-full">
-                   <BookingTable />
-                </div>
-=======
           {/* BOOKING TABLE SECTION */}
           <div className="bg-white border border-gray-100 rounded-[2rem] overflow-hidden shadow-sm">
              <div className="p-6 border-b border-gray-50">
@@ -165,30 +94,20 @@ const Dashboard: React.FC = () => {
              </div>
              <div className="overflow-x-auto p-2">
                 <BookingTable />
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
              </div>
           </div>
         </section>
 
         {/* RIGHT PANEL */}
         <aside className="lg:col-span-1 space-y-6">
-<<<<<<< HEAD
-          <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
-            <EventCalendar />
-          </div>
-          <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
-=======
           <div className="bg-white border border-gray-100 rounded-[2rem] p-2 shadow-sm">
             <EventCalendar />
           </div>
           <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-sm">
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
             <AllVenues />
           </div>
         </aside>
       </div>
-<<<<<<< HEAD
-=======
 
       {/* --- PURE TAILWIND SUCCESS POPUP --- */}
       {showSuccess && (
@@ -230,7 +149,6 @@ const Dashboard: React.FC = () => {
       <style>{`
         @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
       `}</style>
->>>>>>> e920663475baffca927dfe1b49d8c8b9d58d84f7
     </div>
   );
 };
