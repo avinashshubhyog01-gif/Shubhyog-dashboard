@@ -1,4 +1,5 @@
-
+import React from "react";
+import { MoreVertical } from "lucide-react";
 
 // Simplified User Table for Dashboard
 const UserTable: React.FC<{ limit?: number }> = ({ limit }) => {

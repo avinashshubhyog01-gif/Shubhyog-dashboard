@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Upload, MapPin, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 

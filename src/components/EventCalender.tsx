@@ -1,129 +1,160 @@
 import { useState, useMemo } from "react";
-import { ChevronLeft, ChevronRight, Flower, Sun, CloudRain, Leaf, Wind, Snowflake, Calendar as CalIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Calendar as CalIcon, Clock, MapPin } from "lucide-react";
 
 interface Festival {
   date: string;
   name: string;
-  type: "National" | "Regional" | "Religious";
+  time: string;
+  category: string;
 }
 
-// Regional Festival Data
-const FESTIVALS: Festival[] = [
-  { date: "2025-01-14", name: "Makar Sankranti / Pongal", type: "Regional" },
-  { date: "2025-01-26", name: "Republic Day", type: "National" },
-  { date: "2025-03-14", name: "Holi", type: "Religious" },
-  { date: "2025-08-15", name: "Independence Day", type: "National" },
-  { date: "2025-10-20", name: "Diwali", type: "Religious" },
+const MOCK_EVENTS: Festival[] = [
+  { date: "2026-01-14", name: "Makar Sankranti", time: "09:00 AM", category: "Festival" },
+  { date: "2026-01-26", name: "Republic Day", time: "08:00 AM", category: "National" },
+  { date: "2026-03-14", name: "Holi Celebration", time: "10:30 AM", category: "Event" },
 ];
 
 const EventCalendar = () => {
-  const [current, setCurrent] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  // Use local time specifically
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const [current, setCurrent] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [selectedDate, setSelectedDate] = useState<Date>(today);
 
   const month = current.getMonth();
   const year = current.getFullYear();
 
-  // --- SEASONAL THEME ENGINE ---
-  const seasonTheme = useMemo(() => {
-    const m = month + 1;
-    if (m === 3 || m === 4) return { name: "Vasanta (Spring)", color: "text-pink-600", bg: "bg-pink-50", accent: "bg-pink-500", icon: <Flower size={20}/>, shadow: "shadow-pink-100" };
-    if (m === 5 || m === 6) return { name: "Grishma (Summer)", color: "text-orange-600", bg: "bg-orange-50", accent: "bg-orange-500", icon: <Sun size={20}/>, shadow: "shadow-orange-100" };
-    if (m === 7 || m === 8) return { name: "Varsha (Monsoon)", color: "text-blue-600", bg: "bg-blue-50", accent: "bg-blue-500", icon: <CloudRain size={20}/>, shadow: "shadow-blue-100" };
-    if (m === 9 || m === 10) return { name: "Sharad (Autumn)", color: "text-amber-600", bg: "bg-amber-50", accent: "bg-amber-500", icon: <Leaf size={20}/>, shadow: "shadow-amber-100" };
-    if (m === 11 || m === 12) return { name: "Hemanta (Pre-winter)", color: "text-emerald-600", bg: "bg-emerald-50", accent: "bg-emerald-500", icon: <Wind size={20}/>, shadow: "shadow-emerald-100" };
-    return { name: "Shishira (Winter)", color: "text-cyan-600", bg: "bg-cyan-50", accent: "bg-cyan-500", icon: <Snowflake size={20}/>, shadow: "shadow-cyan-100" };
-  }, [month]);
-
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const firstDay = new Date(year, month, 1).getDay();
+  
+  // Logic Fix: Get first day and total days
+  const firstDayOfMonth = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  const formatted = (d: Date) => d.toISOString().split("T")[0];
-  const today = new Date();
+  // Helper to compare dates without time interference
+  const isSameDay = (d1: Date, d2: Date) => {
+    return d1.getFullYear() === d2.getFullYear() &&
+           d1.getMonth() === d2.getMonth() &&
+           d1.getDate() === d2.getDate();
+  };
+
+  const selectedDayEvents = useMemo(() => {
+    const formattedSelected = selectedDate.toISOString().split('T')[0];
+    return MOCK_EVENTS.filter(e => e.date === formattedSelected);
+  }, [selectedDate]);
 
   return (
-    <div className={`w-full max-w-md mx-auto rounded-[2.5rem] p-1 transition-all duration-700 ${seasonTheme.bg} ${seasonTheme.shadow} shadow-2xl border border-white`}>
-      <div className="bg-white/80 backdrop-blur-md rounded-[2.3rem] p-6 border border-white shadow-inner">
+    <div className="w-full max-w-sm mx-auto bg-white rounded-[2.5rem] border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
+      
+      {/* --- MINIMALIST HEADER --- */}
+      <div className="p-7 pb-5 flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+            {current.toLocaleString("default", { month: "long" })}
+          </h2>
+          <p className="text-[10px] font-bold text-red-500/60 uppercase tracking-[0.2em]">{year}</p>
+        </div>
         
-        {/* Seasonal Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <div className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] mb-1 ${seasonTheme.color}`}>
-              {seasonTheme.icon} {seasonTheme.name}
-            </div>
-            <h2 className="text-3xl font-black text-gray-900 leading-none">
-              {current.toLocaleString("default", { month: "long" })}
-            </h2>
-          </div>
-          <div className="flex gap-1">
-            <button onClick={() => setCurrent(new Date(year, month - 1, 1))} className="p-3 rounded-2xl hover:bg-gray-100 transition-colors">
-              <ChevronLeft size={20} className="text-gray-400" />
-            </button>
-            <button onClick={() => setCurrent(new Date(year, month + 1, 1))} className="p-3 rounded-2xl hover:bg-gray-100 transition-colors">
-              <ChevronRight size={20} className="text-gray-400" />
-            </button>
-          </div>
+        <div className="flex gap-2">
+          <button 
+            onClick={() => setCurrent(new Date(year, month - 1, 1))} 
+            className="p-2 hover:bg-gray-50 rounded-xl transition-colors text-gray-400 hover:text-red-500"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button 
+            onClick={() => setCurrent(new Date(year, month + 1, 1))} 
+            className="p-2 hover:bg-gray-50 rounded-xl transition-colors text-gray-400 hover:text-red-500"
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
+      </div>
 
-        {/* Calendar Grid */}
-        <div className="grid grid-cols-7 mb-4">
+      {/* --- CALENDAR GRID --- */}
+      <div className="px-5 pb-6">
+        <div className="grid grid-cols-7 mb-3">
           {days.map((d) => (
-            <div key={d} className="text-center text-[11px] font-bold text-gray-300 py-2">
-              {d[0]} {/* Single letter for minimalist look */}
+            <div key={d} className="text-center text-[10px] font-black text-gray-200 uppercase">
+              {d[0]}
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1">
-          {Array.from({ length: firstDay }).map((_, i) => (
-            <div key={`empty-${i}`} className="h-12 w-12" />
+        <div className="grid grid-cols-7 gap-y-1.5">
+          {/* Empty cells for start of month */}
+          {Array.from({ length: firstDayOfMonth }).map((_, i) => (
+            <div key={`empty-${i}`} className="h-10 w-10" />
           ))}
 
+          {/* Actual Month Days */}
           {Array.from({ length: daysInMonth }).map((_, i) => {
-            const day = i + 1;
-            const cellDate = new Date(year, month, day);
-            const isToday = formatted(cellDate) === formatted(today);
-            const isSelected = formatted(selectedDate) === formatted(cellDate);
-            const festival = FESTIVALS.find(f => f.date === formatted(cellDate));
+            const dayNum = i + 1;
+            const dateObj = new Date(year, month, dayNum);
+            const isToday = isSameDay(dateObj, today);
+            const isSelected = isSameDay(dateObj, selectedDate);
+            const hasEvent = MOCK_EVENTS.some(e => {
+                const eDate = new Date(e.date);
+                return isSameDay(eDate, dateObj);
+            });
 
             return (
               <button
-                key={day}
-                onClick={() => setSelectedDate(cellDate)}
-                className={`relative h-12 w-12 mx-auto flex flex-col items-center justify-center rounded-2xl text-sm font-bold transition-all duration-300
-                  ${isSelected ? `${seasonTheme.accent} text-white shadow-lg scale-110 rotate-3` : 
-                    isToday ? `${seasonTheme.color} bg-white ring-2 ring-current` : "text-gray-600 hover:bg-gray-50"}
+                key={dayNum}
+                onClick={() => setSelectedDate(dateObj)}
+                className={`relative h-10 w-10 mx-auto flex items-center justify-center rounded-xl text-sm font-bold transition-all duration-200
+                  ${isSelected ? "bg-red-500 text-white shadow-lg shadow-red-200 scale-105" : 
+                    isToday ? "text-red-500 bg-red-50" : "text-gray-600 hover:bg-gray-50"}
                 `}
               >
-                {day}
-                {festival && !isSelected && (
-                  <div className={`absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white ${seasonTheme.accent}`} />
+                {dayNum}
+                {hasEvent && !isSelected && (
+                  <span className="absolute bottom-1.5 h-1 w-1 bg-red-400 rounded-full" />
                 )}
               </button>
             );
           })}
         </div>
+      </div>
 
-        {/* Regional Footer Details */}
-        <div className={`mt-8 p-5 rounded-3xl ${seasonTheme.bg} border border-white transition-all`}>
-          <div className="flex items-center gap-3 mb-3">
-             <div className={`p-2 rounded-xl bg-white ${seasonTheme.color}`}>
-                <CalIcon size={18} />
-             </div>
-             <div>
-               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Selected Date</p>
-               <h4 className="text-sm font-bold text-gray-800">{selectedDate.toDateString()}</h4>
-             </div>
+      {/* --- AGENDA VIEW --- */}
+      <div className="bg-gray-50/50 border-t border-gray-100 p-6 flex-1">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
+            <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Schedule</h3>
           </div>
+          <span className="text-[10px] font-bold text-gray-400">
+            {selectedDate.getDate()} {selectedDate.toLocaleString('default', { month: 'short' })}
+          </span>
+        </div>
 
-          {/* Festival Alert */}
-          {FESTIVALS.find(f => f.date === formatted(selectedDate)) ? (
-            <div className={`py-2 px-3 rounded-xl bg-white/50 border border-white text-xs font-bold ${seasonTheme.color} flex items-center gap-2`}>
-               <span className="animate-bounce">✨</span>
-               {FESTIVALS.find(f => f.date === formatted(selectedDate))?.name}
-            </div>
+        <div className="space-y-3">
+          {selectedDayEvents.length > 0 ? (
+            selectedDayEvents.map((event, idx) => (
+              <div key={idx} className="bg-white p-3.5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center shrink-0">
+                  <CalIcon size={18} />
+                </div>
+                <div>
+                  <h4 className="text-[13px] font-bold text-gray-800 leading-tight">{event.name}</h4>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="flex items-center gap-1 text-[10px] text-gray-400 font-medium">
+                      <Clock size={10} /> {event.time}
+                    </span>
+                    <span className="w-1 h-1 rounded-full bg-gray-200" />
+                    <span className="text-[10px] font-bold text-red-400 uppercase tracking-tight">{event.category}</span>
+                  </div>
+                </div>
+              </div>
+            ))
           ) : (
-            <p className="text-[11px] text-gray-400 italic font-medium ml-1">No major regional festivals on this day</p>
+            <div className="py-8 flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center border border-gray-100 mb-2">
+                 <CalIcon size={20} className="text-gray-200" />
+              </div>
+              <p className="text-[11px] font-bold text-gray-300 italic">Free Day — No Events</p>
+            </div>
           )}
         </div>
       </div>
