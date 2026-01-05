@@ -21,8 +21,9 @@ export default function AddVenue() {
   };
 
   const handleSubmit = () => {
-    // Logic for Add or Update
-    alert(isEditMode ? "Venue Updated Successfully!" : "Venue Added Successfully!");
+    // DEMO MODE: Backend API call commented out
+    // In production, send venue data to API
+    alert(isEditMode ? "Venue Updated Successfully! (Demo Mode)" : "Venue Added Successfully! (Demo Mode)");
     navigate("/venues");
   };
 

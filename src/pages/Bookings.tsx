@@ -56,6 +56,8 @@ const Bookings = () => {
   );
 
   const handleDelete = (id: string) => {
+    // DEMO MODE: Backend API call commented out
+    // In production, send delete request to API
     setBookings(bookings.filter((x) => x.id !== id));
   };
 

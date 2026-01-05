@@ -27,6 +27,8 @@ const Venues = () => {
 
   const handleDelete = (id: number) => {
     if (window.confirm("Are you sure you want to delete this venue?")) {
+      // DEMO MODE: Backend API call commented out
+      // In production, send delete request to API
       setVenueList((prev) => prev.filter((venue) => venue.id !== id));
     }
   };

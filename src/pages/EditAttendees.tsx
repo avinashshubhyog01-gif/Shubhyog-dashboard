@@ -53,7 +53,9 @@ const EditAttendee: React.FC = () => {
   };
 
   const handleSave = () => {
-    alert("Attendee Updated Successfully 🎉");
+    // DEMO MODE: Backend API call commented out
+    // In production, send attendee update to API
+    alert("Attendee Updated Successfully 🎉 (Demo Mode)");
     navigate("/attendees");
   };
 

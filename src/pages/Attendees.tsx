@@ -32,6 +32,8 @@ export default function Attendees() {
 
   const handleDelete = (id: number) => {
     if (window.confirm("Are you sure you want to delete this attendee?")) {
+      // DEMO MODE: Backend API call commented out
+      // In production, send delete request to API
       setAttendees((prev) => prev.filter((a) => a.id !== id));
     }
     setOpenMenu(null);

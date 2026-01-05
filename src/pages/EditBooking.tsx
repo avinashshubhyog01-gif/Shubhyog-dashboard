@@ -47,7 +47,9 @@ const EditBooking: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    alert("Booking Updated Successfully!");
+    // DEMO MODE: Backend API call commented out
+    // In production, send booking update to API
+    alert("Booking Updated Successfully! (Demo Mode)");
     navigate("/bookings");
   };
 

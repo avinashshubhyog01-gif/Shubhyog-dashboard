@@ -83,6 +83,8 @@ const navigate = useNavigate();
   const shown = filtered.slice((page - 1) * perPage, page * perPage);
 
   const setStatus = (id: string, status: Banquet["status"]) => {
+    // DEMO MODE: Backend API call commented out
+    // In production, send status update to API
     setData((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
     setOpenMenuId(null);
   };

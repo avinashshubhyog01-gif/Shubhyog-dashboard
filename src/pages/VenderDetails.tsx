@@ -75,11 +75,16 @@ export default function BanquetProfile() {
   const handleStatusUpdate = (newStatus: string) => {
     setData({ ...data, status: newStatus });
     setShowMenu(false);
+    // DEMO MODE: API call logic commented out
     // Add your API call logic here
+    console.log('Status updated to:', newStatus);
   };
 
   const handleDelete = () => {
     if (window.confirm("Are you sure you want to delete this profile?")) {
+      // DEMO MODE: Backend API call commented out
+      // In production, send delete request to API
+      console.log('Profile deletion triggered (demo mode)');
       navigate(-1);
     }
   };
