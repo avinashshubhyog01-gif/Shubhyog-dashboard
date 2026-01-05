@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { sendOtp } from '../services/authService';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+// import { sendOtp } from '../services/authService'; // Commented for demo - backend disabled
 import GoogleLoginButton from '../components/auth/GoogleLogin';
 
 export function Login() {
@@ -32,21 +32,28 @@ export function Login() {
             return;
         }
         
-        try {
-            const response = await sendOtp(role, inputValue); // API call to send OTP
-            if (response.message) {
-                // Store OTP sent time and mobile/role in sessionStorage
-                sessionStorage.setItem(`otp_sent_${inputValue}_${role}`, Date.now().toString());
-                sessionStorage.setItem('login_mobile', inputValue);
-                sessionStorage.setItem('login_role', role);
-                // Navigate to OTP entry page (no mobile in URL)
-                window.location.href = `/otp?role=${role}`;
-            } else {
-                setErrorMessage(response.error || 'Failed to send OTP.');
-            }
-        } catch (error) {
-            setErrorMessage('Unexpected error occurred. Please try again.');
-        }
+        // DEMO MODE: Backend API call commented out for UI demo
+        // try {
+        //     const response = await sendOtp(role, inputValue); // API call to send OTP
+        //     if (response.message) {
+        //         // Store OTP sent time and mobile/role in sessionStorage
+        //         sessionStorage.setItem(`otp_sent_${inputValue}_${role}`, Date.now().toString());
+        //         sessionStorage.setItem('login_mobile', inputValue);
+        //         sessionStorage.setItem('login_role', role);
+        //         // Navigate to OTP entry page (no mobile in URL)
+        //         window.location.href = `/otp?role=${role}`;
+        //     } else {
+        //         setErrorMessage(response.error || 'Failed to send OTP.');
+        //     }
+        // } catch (error) {
+        //     setErrorMessage('Unexpected error occurred. Please try again.');
+        // }
+        
+        // Demo: Simulate successful OTP sending for UI demo
+        sessionStorage.setItem(`otp_sent_${inputValue}_${role}`, Date.now().toString());
+        sessionStorage.setItem('login_mobile', inputValue);
+        sessionStorage.setItem('login_role', role);
+        window.location.href = `/otp?role=${role}`;
     };
 
     return (

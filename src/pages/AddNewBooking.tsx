@@ -8,7 +8,9 @@ const AddNewBooking: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    alert("Booking Added Successfully!");
+    // DEMO MODE: Backend API call commented out
+    // In production, send booking data to API
+    alert("Booking Added Successfully! (Demo Mode)");
     navigate("/bookings");
   };
 

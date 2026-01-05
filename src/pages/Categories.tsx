@@ -205,6 +205,8 @@ function AddCategoryModal({ onClose, onSave }: any) {
   const [active, setActive] = useState(true);
 
   function add() {
+    // DEMO MODE: Backend API call commented out
+    // In production, send new category to API
     onSave({ id: Date.now(), name, status: active });
     onClose();
   }

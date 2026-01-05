@@ -114,8 +114,10 @@ function ModalBannerAdd({ active, close }: { active: string; close: () => void }
   };
 
   const submit = () => {
+    // DEMO MODE: Backend API call commented out
     // TODO: wire to API
-    console.log({ bannerName, placeholder, category, type, file });
+    console.log('Demo submission:', { bannerName, placeholder, category, type, file });
+    alert('Content saved! (Demo Mode)');
     close();
   };
 

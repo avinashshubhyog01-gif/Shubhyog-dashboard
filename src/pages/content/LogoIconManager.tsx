@@ -64,8 +64,9 @@ export default function LogoIconManager() {
 
   const submit = () => {
     console.log("Submit Logo/Icon", { primaryFile, iconFile });
+    // DEMO MODE: Backend API call commented out
     // TODO: wire API to upload files
-    alert("Saved (placeholder)");
+    alert("Saved (placeholder - demo mode)");
   };
 
   return (

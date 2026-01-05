@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { verifyOtp, sendOtp } from '../services/authService';
+// import { verifyOtp, sendOtp } from '../services/authService'; // Commented for demo - backend disabled
 import { useAuth } from '../context/AuthContext';
 
 export function Otp() {
@@ -98,26 +98,36 @@ export function Otp() {
         setIsLoading(true);
         setErrorMessage('');
 
-        try {
-            const response = await verifyOtp(role, mobile, otpString);
-            if (response.token) {
-                // Store token and set app role
-                localStorage.setItem('authToken', response.token);
-                // use AuthContext to set role reactively
-                setRole(role);
-                // Also keep legacy key for compatibility
-                localStorage.setItem('userRole', role);
-                
-                // Redirect to dashboard
-                navigate('/dashboard');
-            } else {
-                setErrorMessage(response.error || 'Invalid OTP. Please try again.');
-            }
-        } catch (error) {
-            setErrorMessage('Unexpected error occurred. Please try again.');
-        } finally {
+        // DEMO MODE: Backend API call commented out for UI demo
+        // try {
+        //     const response = await verifyOtp(role, mobile, otpString);
+        //     if (response.token) {
+        //         // Store token and set app role
+        //         localStorage.setItem('authToken', response.token);
+        //         // use AuthContext to set role reactively
+        //         setRole(role);
+        //         // Also keep legacy key for compatibility
+        //         localStorage.setItem('userRole', role);
+        //         
+        //         // Redirect to dashboard
+        //         navigate('/dashboard');
+        //     } else {
+        //         setErrorMessage(response.error || 'Invalid OTP. Please try again.');
+        //     }
+        // } catch (error) {
+        //     setErrorMessage('Unexpected error occurred. Please try again.');
+        // } finally {
+        //     setIsLoading(false);
+        // }
+        
+        // Demo: Simulate successful verification for UI demo
+        setTimeout(() => {
+            localStorage.setItem('authToken', 'demo-token-' + Date.now());
+            setRole(role);
+            localStorage.setItem('userRole', role);
+            navigate('/dashboard');
             setIsLoading(false);
-        }
+        }, 1500);
     };
 
     // Handle Resend OTP
@@ -125,24 +135,33 @@ export function Otp() {
         setIsResending(true);
         setErrorMessage('');
         
-        try {
-            const response = await sendOtp(role, mobile);
-            if (response.message) {
-                setOtp(['', '', '', '', '', '']); // Clear OTP fields
-                setTimeLeft(30); // Reset timer
-                // Store new OTP sent time
-                sessionStorage.setItem(`otp_sent_${mobile}_${role}`, Date.now().toString());
-                // Focus first input
-                const firstInput = document.getElementById('otp-0');
-                firstInput?.focus();
-            } else {
-                setErrorMessage(response.error || 'Failed to resend OTP.');
-            }
-        } catch (error) {
-            setErrorMessage('Failed to resend OTP. Please try again.');
-        } finally {
-            setIsResending(false);
-        }
+        // DEMO MODE: Backend API call commented out for UI demo
+        // try {
+        //     const response = await sendOtp(role, mobile);
+        //     if (response.message) {
+        //         setOtp(['', '', '', '', '', '']); // Clear OTP fields
+        //         setTimeLeft(30); // Reset timer
+        //         // Store new OTP sent time
+        //         sessionStorage.setItem(`otp_sent_${mobile}_${role}`, Date.now().toString());
+        //         // Focus first input
+        //         const firstInput = document.getElementById('otp-0');
+        //         firstInput?.focus();
+        //     } else {
+        //         setErrorMessage(response.error || 'Failed to resend OTP.');
+        //     }
+        // } catch (error) {
+        //     setErrorMessage('Failed to resend OTP. Please try again.');
+        // } finally {
+        //     setIsResending(false);
+        // }
+        
+        // Demo: Simulate successful resend for UI demo
+        setOtp(['', '', '', '', '', '']); // Clear OTP fields
+        setTimeLeft(30); // Reset timer
+        sessionStorage.setItem(`otp_sent_${mobile}_${role}`, Date.now().toString());
+        const firstInput = document.getElementById('otp-0');
+        firstInput?.focus();
+        setIsResending(false);
     };
 
     return (
