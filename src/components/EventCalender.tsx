@@ -1,113 +1,149 @@
-import { useState, useMemo } from "react";
-import { ChevronLeft, ChevronRight, Calendar as CalIcon, Clock, MapPin } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Calendar as CalIcon,
+  Clock,
+} from "lucide-react";
+import { fetchMarriageMuhurat } from "../services/muhuratService";
 
+/* ---------------- TYPES ---------------- */
 interface Festival {
-  date: string;
+  date: string; // YYYY-MM-DD
   name: string;
   time: string;
   category: string;
 }
 
-const MOCK_EVENTS: Festival[] = [
-  { date: "2026-01-14", name: "Makar Sankranti", time: "09:00 AM", category: "Festival" },
-  { date: "2026-01-26", name: "Republic Day", time: "08:00 AM", category: "National" },
-  { date: "2026-03-14", name: "Holi Celebration", time: "10:30 AM", category: "Event" },
-];
-
+/* ---------------- COMPONENT ---------------- */
 const EventCalendar = () => {
-  // Use local time specifically
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const [current, setCurrent] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
+  const [current, setCurrent] = useState(
+    new Date(today.getFullYear(), today.getMonth(), 1)
+  );
   const [selectedDate, setSelectedDate] = useState<Date>(today);
+  const [events, setEvents] = useState<Festival[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const month = current.getMonth();
+  const month = current.getMonth(); // 0–11
   const year = current.getFullYear();
 
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  
-  // Logic Fix: Get first day and total days
   const firstDayOfMonth = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  // Helper to compare dates without time interference
-  const isSameDay = (d1: Date, d2: Date) => {
-    return d1.getFullYear() === d2.getFullYear() &&
-           d1.getMonth() === d2.getMonth() &&
-           d1.getDate() === d2.getDate();
-  };
+  /* ---------- SAFE DATE FORMAT (IMPORTANT) ---------- */
+  const formatDate = (d: Date) =>
+    d.toLocaleDateString("en-CA"); // YYYY-MM-DD
 
+  const isSameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  /* ---------------- LOAD MUHURAT (DB BASED) ---------------- */
+  useEffect(() => {
+    let mounted = true;
+
+    const load = async () => {
+      try {
+        setLoading(true);
+        const res = await fetchMarriageMuhurat(month, year);
+        if (mounted) {
+          setEvents(res.data || []);
+        }
+      } catch (err) {
+        console.error("Failed to load muhurat", err);
+        if (mounted) setEvents([]);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, [month, year]);
+
+  /* ---------------- SELECTED DAY EVENTS ---------------- */
   const selectedDayEvents = useMemo(() => {
-    const formattedSelected = selectedDate.toISOString().split('T')[0];
-    return MOCK_EVENTS.filter(e => e.date === formattedSelected);
-  }, [selectedDate]);
+    return events.filter(
+      (e) => e.date === formatDate(selectedDate)
+    );
+  }, [events, selectedDate]);
 
+  /* ---------------- RENDER ---------------- */
   return (
     <div className="w-full max-w-sm mx-auto bg-white rounded-[2.5rem] border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden flex flex-col">
-      
-      {/* --- MINIMALIST HEADER --- */}
+      {/* HEADER */}
       <div className="p-7 pb-5 flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 tracking-tight">
+          <h2 className="text-xl font-bold text-gray-900">
             {current.toLocaleString("default", { month: "long" })}
           </h2>
-          <p className="text-[10px] font-bold text-red-500/60 uppercase tracking-[0.2em]">{year}</p>
+          <p className="text-[10px] font-bold text-red-500/60 uppercase">
+            {year}
+          </p>
         </div>
-        
+
         <div className="flex gap-2">
-          <button 
-            onClick={() => setCurrent(new Date(year, month - 1, 1))} 
-            className="p-2 hover:bg-gray-50 rounded-xl transition-colors text-gray-400 hover:text-red-500"
+          <button
+            onClick={() => setCurrent(new Date(year, month - 1, 1))}
+            className="p-2 hover:bg-gray-50 rounded-xl"
           >
             <ChevronLeft size={18} />
           </button>
-          <button 
-            onClick={() => setCurrent(new Date(year, month + 1, 1))} 
-            className="p-2 hover:bg-gray-50 rounded-xl transition-colors text-gray-400 hover:text-red-500"
+          <button
+            onClick={() => setCurrent(new Date(year, month + 1, 1))}
+            className="p-2 hover:bg-gray-50 rounded-xl"
           >
             <ChevronRight size={18} />
           </button>
         </div>
       </div>
 
-      {/* --- CALENDAR GRID --- */}
+      {/* CALENDAR */}
       <div className="px-5 pb-6">
         <div className="grid grid-cols-7 mb-3">
           {days.map((d) => (
-            <div key={d} className="text-center text-[10px] font-black text-gray-200 uppercase">
+            <div
+              key={d}
+              className="text-center text-[10px] font-bold text-gray-300"
+            >
               {d[0]}
             </div>
           ))}
         </div>
 
         <div className="grid grid-cols-7 gap-y-1.5">
-          {/* Empty cells for start of month */}
           {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-            <div key={`empty-${i}`} className="h-10 w-10" />
+            <div key={i} />
           ))}
 
-          {/* Actual Month Days */}
           {Array.from({ length: daysInMonth }).map((_, i) => {
-            const dayNum = i + 1;
-            const dateObj = new Date(year, month, dayNum);
-            const isToday = isSameDay(dateObj, today);
+            const day = i + 1;
+            const dateObj = new Date(year, month, day);
             const isSelected = isSameDay(dateObj, selectedDate);
-            const hasEvent = MOCK_EVENTS.some(e => {
-                const eDate = new Date(e.date);
-                return isSameDay(eDate, dateObj);
-            });
+
+            const hasEvent = events.some(
+              (e) => e.date === formatDate(dateObj)
+            );
 
             return (
               <button
-                key={dayNum}
+                key={day}
                 onClick={() => setSelectedDate(dateObj)}
-                className={`relative h-10 w-10 mx-auto flex items-center justify-center rounded-xl text-sm font-bold transition-all duration-200
-                  ${isSelected ? "bg-red-500 text-white shadow-lg shadow-red-200 scale-105" : 
-                    isToday ? "text-red-500 bg-red-50" : "text-gray-600 hover:bg-gray-50"}
-                `}
+                className={`relative h-10 w-10 mx-auto rounded-xl font-bold text-sm
+                  ${
+                    isSelected
+                      ? "bg-red-500 text-white"
+                      : "hover:bg-gray-50 text-gray-600"
+                  }`}
               >
-                {dayNum}
+                {day}
                 {hasEvent && !isSelected && (
                   <span className="absolute bottom-1.5 h-1 w-1 bg-red-400 rounded-full" />
                 )}
@@ -117,46 +153,34 @@ const EventCalendar = () => {
         </div>
       </div>
 
-      {/* --- AGENDA VIEW --- */}
-      <div className="bg-gray-50/50 border-t border-gray-100 p-6 flex-1">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full bg-red-500" />
-            <h3 className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Schedule</h3>
-          </div>
-          <span className="text-[10px] font-bold text-gray-400">
-            {selectedDate.getDate()} {selectedDate.toLocaleString('default', { month: 'short' })}
-          </span>
-        </div>
+      {/* AGENDA */}
+      <div className="bg-gray-50 border-t border-gray-100 p-6 flex-1">
+        <h3 className="text-xs font-bold text-gray-400 mb-4 uppercase">
+          Schedule
+        </h3>
 
-        <div className="space-y-3">
-          {selectedDayEvents.length > 0 ? (
-            selectedDayEvents.map((event, idx) => (
-              <div key={idx} className="bg-white p-3.5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center shrink-0">
-                  <CalIcon size={18} />
-                </div>
-                <div>
-                  <h4 className="text-[13px] font-bold text-gray-800 leading-tight">{event.name}</h4>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="flex items-center gap-1 text-[10px] text-gray-400 font-medium">
-                      <Clock size={10} /> {event.time}
-                    </span>
-                    <span className="w-1 h-1 rounded-full bg-gray-200" />
-                    <span className="text-[10px] font-bold text-red-400 uppercase tracking-tight">{event.category}</span>
-                  </div>
+        {loading ? (
+          <p className="text-xs text-gray-400 italic">Loading…</p>
+        ) : selectedDayEvents.length ? (
+          selectedDayEvents.map((e, i) => (
+            <div
+              key={i}
+              className="bg-white p-3 rounded-2xl border flex gap-3 mb-3"
+            >
+              <div className="h-10 w-10 bg-red-50 text-red-500 rounded-xl flex items-center justify-center">
+                <CalIcon size={18} />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold">{e.name}</h4>
+                <div className="flex gap-2 text-xs text-gray-400 mt-1">
+                  <Clock size={12} /> {e.time}
                 </div>
               </div>
-            ))
-          ) : (
-            <div className="py-8 flex flex-col items-center justify-center text-center">
-              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center border border-gray-100 mb-2">
-                 <CalIcon size={20} className="text-gray-200" />
-              </div>
-              <p className="text-[11px] font-bold text-gray-300 italic">Free Day — No Events</p>
             </div>
-          )}
-        </div>
+          ))
+        ) : (
+          <p className="text-xs text-gray-400 italic">No events</p>
+        )}
       </div>
     </div>
   );

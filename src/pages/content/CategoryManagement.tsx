@@ -1,34 +1,33 @@
 import { useState, useRef, useEffect } from "react";
+import {
+  fetchCategories,
+  createCategory,
+  updateCategory,
+  updateCategoryStatus,
+  deleteCategory,
+} from "../../services/categoryService";
+
+/* ================= TYPES ================= */
 
 interface Category {
-  id: number;
+  id: string;
   name: string;
   status: boolean;
 }
 
 export default function Categories() {
-  const [categories, setCategories] = useState<Category[]>([
-    { id: 1, name: "Catering Service", status: true },
-    { id: 2, name: "Photography & Videography", status: true },
-    { id: 3, name: "Drone Coverage", status: false },
-    { id: 4, name: "Hospitality Desk", status: true },
-    { id: 5, name: "Live Band / Singer", status: true },
-    { id: 6, name: "Stage & Backdrop Design", status: true },
-    { id: 7, name: "AC Rooms", status: false },
-    { id: 8, name: "Exhibition Setup", status: true },
-    { id: 9, name: "Parking Facility", status: false },
-    { id: 10, name: "Security Staff", status: true },
-    { id: 11, name: "Decoration Lights", status: true },
-    { id: 12, name: "Power Backup", status: true },
-  ]);
+  /* ================= STATE ================= */
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openAdd, setOpenAdd] = useState(false);
   const [editCategory, setEditCategory] = useState<Category | null>(null);
-  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const menuRef = useRef<HTMLDivElement>(null);
 
+  /* ================= CLICK OUTSIDE ================= */
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -39,11 +38,23 @@ export default function Categories() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // Pagination
+  /* ================= PAGINATION ================= */
   const itemsPerPage = 10;
   const [page, setPage] = useState(1);
   const totalPages = Math.ceil(categories.length / itemsPerPage);
-  const shown = categories.slice((page - 1) * itemsPerPage, page * itemsPerPage);
+  const shown = categories.slice(
+    (page - 1) * itemsPerPage,
+    page * itemsPerPage
+  );
+
+  /* ================= FETCH ================= */
+  useEffect(() => {
+    setLoading(true);
+    fetchCategories({ page, limit: itemsPerPage })
+      .then((res) => setCategories(res.data))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, [page]);
 
   return (
     <div className="p-6">
@@ -69,22 +80,29 @@ export default function Categories() {
 
         <tbody>
           {shown.map((cat) => (
-            <tr key={cat.id} className="border border-gray-200/100 hover:bg-gray-50">
+            <tr
+              key={cat.id}
+              className="border border-gray-200/100 hover:bg-gray-50"
+            >
               <td className="py-3 px-3">{cat.name}</td>
 
-              {/* FIXED — Status Toggle */}
+              {/* STATUS TOGGLE */}
               <td className="py-3 px-3 text-center">
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
                     checked={cat.status}
-                    onChange={() =>
+                    onChange={async () => {
+                      const newStatus = !cat.status;
+                      await updateCategoryStatus(cat.id, newStatus);
                       setCategories((prev) =>
                         prev.map((c) =>
-                          c.id === cat.id ? { ...c, status: !c.status } : c
+                          c.id === cat.id
+                            ? { ...c, status: newStatus }
+                            : c
                         )
-                      )
-                    }
+                      );
+                    }}
                     className="sr-only peer"
                   />
 
@@ -93,11 +111,13 @@ export default function Categories() {
                 </label>
               </td>
 
-              {/* FIXED — Action Menu */}
+              {/* ACTION MENU */}
               <td className="py-3 px-3 text-center relative">
                 <button
                   className="p-1 rounded-full hover:bg-gray-200"
-                  onClick={() => setOpenMenuId(cat.id === openMenuId ? null : cat.id)}
+                  onClick={() =>
+                    setOpenMenuId(cat.id === openMenuId ? null : cat.id)
+                  }
                 >
                   ⋮
                 </button>
@@ -148,7 +168,9 @@ export default function Categories() {
             key={i}
             onClick={() => setPage(i + 1)}
             className={`w-7 h-7 rounded-full ${
-              page === i + 1 ? "bg-gray-800 text-white" : "hover:bg-gray-200"
+              page === i + 1
+                ? "bg-gray-800 text-white"
+                : "hover:bg-gray-200"
             }`}
           >
             {i + 1}
@@ -168,8 +190,8 @@ export default function Categories() {
       {openAdd && (
         <AddCategoryModal
           onClose={() => setOpenAdd(false)}
-          onSave={(newCategory: Category) =>
-            setCategories((prev) => [...prev, newCategory])
+          onSave={(cat: Category) =>
+            setCategories((prev) => [...prev, cat])
           }
         />
       )}
@@ -189,8 +211,11 @@ export default function Categories() {
       {deleteId && (
         <DeleteModal
           onClose={() => setDeleteId(null)}
-          onDelete={() => {
-            setCategories((prev) => prev.filter((c) => c.id !== deleteId));
+          onDelete={async () => {
+            await deleteCategory(deleteId);
+            setCategories((prev) =>
+              prev.filter((c) => c.id !== deleteId)
+            );
             setDeleteId(null);
           }}
         />
@@ -199,15 +224,15 @@ export default function Categories() {
   );
 }
 
-/* ------------------ ADD CATEGORY MODAL ------------------ */
+/* ================= ADD CATEGORY ================= */
+
 function AddCategoryModal({ onClose, onSave }: any) {
   const [name, setName] = useState("");
   const [active, setActive] = useState(true);
 
-  function add() {
-    // DEMO MODE: Backend API call commented out
-    // In production, send new category to API
-    onSave({ id: Date.now(), name, status: active });
+  async function add() {
+    const res = await createCategory({ name, status: active });
+    onSave(res.data);
     onClose();
   }
 
@@ -244,12 +269,14 @@ function AddCategoryModal({ onClose, onSave }: any) {
   );
 }
 
-/* ------------------ EDIT CATEGORY ------------------ */
+/* ================= EDIT CATEGORY ================= */
+
 function EditCategoryModal({ cat, onClose, onSave }: any) {
   const [name, setName] = useState(cat.name);
   const [active, setActive] = useState(cat.status);
 
-  function save() {
+  async function save() {
+    await updateCategory(cat.id, { name, status: active });
     onSave({ ...cat, name, status: active });
     onClose();
   }
@@ -287,7 +314,8 @@ function EditCategoryModal({ cat, onClose, onSave }: any) {
   );
 }
 
-/* ------------------ DELETE CONFIRM ------------------ */
+/* ================= DELETE ================= */
+
 function DeleteModal({ onClose, onDelete }: any) {
   return (
     <ModalLayout title="Delete Category?" onClose={onClose}>
@@ -299,7 +327,10 @@ function DeleteModal({ onClose, onDelete }: any) {
         <button className="px-4 py-2 bg-gray-200 rounded" onClick={onClose}>
           Cancel
         </button>
-        <button className="px-6 py-2 bg-red-500 text-white rounded" onClick={onDelete}>
+        <button
+          className="px-6 py-2 bg-red-500 text-white rounded"
+          onClick={onDelete}
+        >
           Delete
         </button>
       </div>
@@ -307,7 +338,8 @@ function DeleteModal({ onClose, onDelete }: any) {
   );
 }
 
-/* ------------------  REUSABLE MODAL WRAPPER ------------------ */
+/* ================= MODAL WRAPPER ================= */
+
 function ModalLayout({ title, onClose, children }: any) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">

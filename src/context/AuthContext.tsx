@@ -1,21 +1,33 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
 type AuthContextType = {
-  role: string | null;
-  setRole: (r: string | null) => void;
+  role: "superadmin" | "banquetadmin" | null;
+  setRole: (role: "superadmin" | "banquetadmin" | null) => void;
+  isAuthReady: boolean;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [role, setRole] = useState<string | null>(() => localStorage.getItem("role"));
+  const [role, setRole] = useState<AuthContextType["role"]>(null);
+  const [isAuthReady, setIsAuthReady] = useState(false);
 
   useEffect(() => {
-    if (role) localStorage.setItem("role", role);
-    else localStorage.removeItem("role");
+    const storedRole = localStorage.getItem("userRole") as AuthContextType["role"];
+    if (storedRole) setRole(storedRole);
+    setIsAuthReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (role) localStorage.setItem("userRole", role);
+    else localStorage.removeItem("userRole");
   }, [role]);
 
-  return <AuthContext.Provider value={{ role, setRole }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ role, setRole, isAuthReady }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export function useAuth() {

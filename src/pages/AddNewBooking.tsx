@@ -1,31 +1,107 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { CalendarDays, MapPin, HelpCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { CalendarDays, MapPin } from "lucide-react";
+import {
+  createBooking,
+  updateBooking,
+  getBookingById,
+} from "../services/bookingService";
 
 const AddNewBooking: React.FC = () => {
   const navigate = useNavigate();
-  const [status, setStatus] = useState("Completed");
+  const { id } = useParams<{ id: string }>();
+  const isEdit = Boolean(id);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  /* ---------------- STATE ---------------- */
+  const [venue, setVenue] = useState("");
+  const [category, setCategory] = useState("Wedding");
+  const [bookingDate, setBookingDate] = useState("");
+  const [location, setLocation] = useState("");
+  const [amenities, setAmenities] = useState("Catering");
+  const [paymentType, setPaymentType] = useState("Credit Card");
+  const [amount, setAmount] = useState("");
+  const [attendee, setAttendee] = useState("");
+  const [status, setStatus] = useState<"Completed" | "Cancelled">("Completed");
+  const [loading, setLoading] = useState(false);
+
+  /* ---------------- LOAD DATA (EDIT) ---------------- */
+  useEffect(() => {
+    if (!isEdit || !id) return;
+
+    getBookingById(id)
+      .then((res) => {
+        const b = res.data ?? res;
+
+        setVenue(b.venue ?? "");
+        setCategory(b.category ?? "Wedding");
+        setBookingDate(b.bookingDate?.slice(0, 16) ?? "");
+        setLocation(b.location ?? ""); // ✅ FIX
+        setAmenities(b.amenities ?? "Catering");
+        setPaymentType(b.paymentType ?? "Credit Card");
+        setAmount(String(b.amount ?? ""));
+        setAttendee(b.attendee ?? "");
+        setStatus(b.status ?? "Completed");
+      })
+      .catch(() => {
+        alert("Booking not found");
+        navigate("/bookings");
+      });
+  }, [id, isEdit, navigate]);
+
+  /* ---------------- SUBMIT ---------------- */
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // DEMO MODE: Backend API call commented out
-    // In production, send booking data to API
-    alert("Booking Added Successfully! (Demo Mode)");
-    navigate("/bookings");
+
+    const payload = {
+      venue,
+      category,
+      bookingDate: new Date(bookingDate).toISOString(),
+      location,            // ✅ REQUIRED
+      amenities,           // ✅ REQUIRED
+      attendee,
+      guests: 0,
+      amount: Number(amount),
+      paymentType,
+      status,
+    };
+
+    try {
+      setLoading(true);
+
+      if (isEdit && id) {
+        await updateBooking(id, payload);
+        alert("Booking updated successfully");
+      } else {
+        await createBooking(payload);
+        alert("Booking added successfully");
+      }
+
+      navigate("/bookings");
+    } catch (err: any) {
+      alert(err.message || "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  /* ---------------- UI ---------------- */
   return (
     <div className="w-full p-8">
-      {/* TOP */}
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-gray-800">
-          Bookings / <span className="font-medium text-gray-600">Add New Booking</span>
-        </h2>
+      {/* HEADER */}
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-800">
+            Bookings / {isEdit ? "Edit Booking" : "Add New Booking"}
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Please fill the required information
+          </p>
+        </div>
 
         <div className="flex gap-3">
           <button
             onClick={() => navigate("/bookings")}
-            className="px-6 py-2 border border-gray-200/100 rounded-full hover:bg-gray-50"
+            className="px-6 py-2 border border-gray-200 rounded-full"
           >
             Cancel
           </button>
@@ -33,9 +109,10 @@ const AddNewBooking: React.FC = () => {
           <button
             type="submit"
             form="bookingForm"
-            className="px-6 py-2 bg-red-500 text-white rounded-full hover:bg-red-600"
+            disabled={loading}
+            className="px-6 py-2 bg-red-500 text-white rounded-full"
           >
-            Add
+            {loading ? (isEdit ? "Updating..." : "Adding...") : isEdit ? "Update" : "Add"}
           </button>
         </div>
       </div>
@@ -44,22 +121,27 @@ const AddNewBooking: React.FC = () => {
       <form
         id="bookingForm"
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl"
+        className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl"
       >
-        {/* Venue Name */}
-        <div className="flex flex-col gap-2">
+        {/* Venue */}
+        <div>
           <label className="text-sm text-gray-600">Venue Name</label>
           <input
-            type="text"
-            placeholder="Crystal Palace Banquet"
-            className="border border-gray-200/100 rounded-lg p-3 outline-gray-300"
+            className="border p-3 rounded-lg w-full mt-1"
+            value={venue}
+            onChange={(e) => setVenue(e.target.value)}
+            required
           />
         </div>
 
         {/* Category */}
-        <div className="flex flex-col gap-2">
+        <div>
           <label className="text-sm text-gray-600">Category</label>
-          <select className="border border-gray-200/100  rounded-lg p-3 text-gray-700">
+          <select
+            className="border p-3 rounded-lg w-full mt-1"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
             <option>Wedding</option>
             <option>Birthday</option>
             <option>Corporate Event</option>
@@ -67,100 +149,104 @@ const AddNewBooking: React.FC = () => {
         </div>
 
         {/* Date */}
-        <div className="flex flex-col gap-2">
+        <div>
           <label className="text-sm text-gray-600">Date & Time</label>
-          <div className="relative">
+          <div className="relative mt-1">
             <input
               type="datetime-local"
-              className="border border-gray-200/100  rounded-lg p-3 w-full pr-10"
+              className="border p-3 rounded-lg w-full"
+              value={bookingDate}
+              onChange={(e) => setBookingDate(e.target.value)}
+              required
             />
-            <CalendarDays
-              size={18}
-              className="absolute top-3 right-3 text-gray-400"
-            />
+            <CalendarDays className="absolute right-3 top-3 text-gray-400" />
           </div>
         </div>
 
         {/* Location */}
-        <div className="flex flex-col gap-2">
+        <div>
           <label className="text-sm text-gray-600">Location</label>
-          <div className="relative">
+          <div className="relative mt-1">
             <input
-              type="text"
+              className="border p-3 rounded-lg w-full"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
               placeholder="Kanke Road, Ranchi, India"
-              className="border border-gray-200/100  rounded-lg p-3 w-full pr-10"
             />
-            <MapPin size={18} className="absolute top-3 right-3 text-gray-400" />
+            <MapPin className="absolute right-3 top-3 text-gray-400" />
           </div>
         </div>
 
         {/* Amenities */}
-        <div className="flex flex-col gap-2">
+        <div>
           <label className="text-sm text-gray-600">Amenities</label>
-          <select className="border border-gray-200/100  rounded-lg p-3 text-gray-700">
+          <select
+            className="border p-3 rounded-lg w-full mt-1"
+            value={amenities}
+            onChange={(e) => setAmenities(e.target.value)}
+          >
             <option>Catering</option>
             <option>Decoration</option>
             <option>Lighting & Sound</option>
           </select>
         </div>
 
-        {/* Type */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm text-gray-600">Type</label>
-          <select className="border border-gray-200/100  rounded-lg p-3 text-gray-700">
+        {/* Payment */}
+        <div>
+          <label className="text-sm text-gray-600">Payment Type</label>
+          <select
+            className="border p-3 rounded-lg w-full mt-1"
+            value={paymentType}
+            onChange={(e) => setPaymentType(e.target.value)}
+          >
             <option>Credit Card</option>
-            <option>Paypal</option>
             <option>Cash</option>
+            <option>UPI</option>
+            <option>Net Banking</option>
           </select>
         </div>
 
         {/* Amount */}
-        <div className="flex flex-col gap-2">
+        <div>
           <label className="text-sm text-gray-600">Amount</label>
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="Rs. 170,000"
-              className="border border-gray-200/100  rounded-lg p-3 w-full pr-10"
-            />
-            <HelpCircle size={18} className="absolute top-3 right-3 text-gray-400" />
-          </div>
+          <input
+            className="border p-3 rounded-lg w-full mt-1"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            required
+          />
         </div>
 
-        {/* Attendee Name */}
-        <div className="flex flex-col gap-2">
+        {/* Attendee */}
+        <div>
           <label className="text-sm text-gray-600">Attendee Name</label>
           <input
-            type="text"
-            placeholder="Rajesh Kumar"
-            className="border border-gray-200 rounded-lg p-3"
+            className="border p-3 rounded-lg w-full mt-1"
+            value={attendee}
+            onChange={(e) => setAttendee(e.target.value)}
+            required
           />
         </div>
 
         {/* Status */}
-        <div className="col-span-2">
-          <label className="text-sm text-gray-600 block mb-3">Status</label>
-          <div className="flex gap-6">
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="status"
-                checked={status === "Completed"}
-                onChange={() => setStatus("Completed")}
-              />
-              Completed
-            </label>
+        <div className="col-span-2 flex gap-8 mt-2">
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={status === "Completed"}
+              onChange={() => setStatus("Completed")}
+            />
+            Completed
+          </label>
 
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="status"
-                checked={status === "Cancelled"}
-                onChange={() => setStatus("Cancelled")}
-              />
-              Cancelled
-            </label>
-          </div>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              checked={status === "Cancelled"}
+              onChange={() => setStatus("Cancelled")}
+            />
+            Cancelled
+          </label>
         </div>
       </form>
     </div>

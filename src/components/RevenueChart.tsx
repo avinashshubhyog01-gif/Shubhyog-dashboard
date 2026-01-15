@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -6,107 +7,90 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LabelList,
 } from "recharts";
+import { fetchRevenueStats } from "../services/dashboardService";
 
-const data = [
-  { month: "Jan", revenue: 150000 },
-  { month: "Feb", revenue: 220000 },
-  { month: "Mar", revenue: 380000 },
-  { month: "Apr", revenue: 80000 },
-  { month: "May", revenue: 160000 },
-  { month: "Jun", revenue: 340000 },
-  { month: "Jul", revenue: 320000 },
-  { month: "Aug", revenue: 210000 },
-  { month: "Sep", revenue: 120000 },
-  { month: "Oct", revenue: 300000 },
-  { month: "Nov", revenue: 280000 },
-  { month: "Dec", revenue: 320000 },
-];
+type RevenueItem = {
+  month: string;
+  revenue: number;
+};
 
 const RevenueChart = () => {
+  const [data, setData] = useState<RevenueItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const year = new Date().getFullYear();
+
+    fetchRevenueStats(year)
+      .then((res) => {
+        console.log("Revenue API response:", res); // 🔥 DEBUG
+
+        // ✅ CORRECT: backend returns { year, data: [...] }
+        setData(res.data || []);
+      })
+      .catch((err) => {
+        console.error("Revenue fetch error:", err);
+        setData([]);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="h-[260px] flex items-center justify-center text-sm text-gray-400">
+        Loading revenue data...
+      </div>
+    );
+  }
+
+  if (!data.length) {
+    return (
+      <div className="h-[260px] flex items-center justify-center text-sm text-gray-400">
+        No revenue data available
+      </div>
+    );
+  }
+
   return (
     <div className="bg-white rounded-xl p-5 shadow-sm">
-      {/* Header */}
       <div className="flex justify-between items-center mb-4">
         <h3 className="font-semibold text-sm">Revenue Statistics</h3>
-
-        <select className="border border-gray-200  text-xs rounded-md px-2 py-1">
-          <option>This Month</option>
+        <select className="border border-gray-200 text-xs rounded-md px-2 py-1">
+          <option>This Year</option>
         </select>
       </div>
 
-      {/* Chart */}
       <div className="h-[260px]">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={data}
-            barSize={18}
-            margin={{ top: 20, right: 20, left: 0, bottom: 0 }}
-          >
-            {/* Grid */}
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke="#eee"
-            />
+          <BarChart data={data} barSize={18}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
 
-            {/* Axis */}
             <XAxis
               dataKey="month"
               axisLine={false}
               tickLine={false}
               tick={{ fontSize: 11 }}
             />
+
             <YAxis
               axisLine={false}
               tickLine={false}
               tick={{ fontSize: 11 }}
-              tickFormatter={(v) => `₹${v / 1000}k`}
+              tickFormatter={(v) => `₹${Number(v) / 1000}k`}
             />
 
-            {/* Tooltip */}
             <Tooltip
-              cursor={{ fill: "transparent" }}
               formatter={(value) =>
-                typeof value === "number"
-                  ? `₹${value.toLocaleString()}`
-                  : value
+                `₹${Number(value).toLocaleString()}`
               }
             />
 
-            {/* Bars */}
             <Bar
               dataKey="revenue"
               fill="#ef4444"
               radius={[8, 8, 0, 0]}
-            >
-              {/* Highlight value on Oct */}
-              <LabelList
-  content={({ value, index }) => {
-    if (
-      typeof value === "number" &&
-      index !== undefined &&
-      data[index]?.month === "Oct"
-    ) {
-      return (
-        <text
-          x={0}
-          y={0}
-          dy={-6}
-          fill="#111"
-          fontSize={11}
-          textAnchor="middle"
-        >
-          ₹{value.toLocaleString()}
-        </text>
-      );
-    }
-    return null;
-  }}
-/>
-
-            </Bar>
+            />
           </BarChart>
         </ResponsiveContainer>
       </div>

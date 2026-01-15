@@ -1,201 +1,246 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Filter, MoreVertical, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import {
+  Search,
+  Filter,
+  MoreVertical,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+} from "lucide-react";
+import {
+  fetchBookingOversight,
+  updateBookingStatus,
+} from "../services/bookingOversightService";
+
+/* ================= TYPES ================= */
+/**
+ * UI STATUS (what UI shows)
+ */
+// UI sees this
+type UIStatus = "Complete" | "Pending" | "Cancelled";
+
+// Backend stores this
+type DBStatus = "Completed" | "Pending" | "Cancelled";
+
+type StatusFilter = "All" | UIStatus;
+const uiToDbStatus = (status: UIStatus): DBStatus => {
+  if (status === "Complete") return "Completed";
+  return status;
+};
+
 
 type Booking = {
-  id: string;
+  id: string; // Mongo _id
   attendee: string;
   venue: string;
   date: string;
   guests: number;
   amount: string;
-  status: "Complete" | "Pending" | "Cancelled";
-  avatar?: string;
+  status: UIStatus;
+  avatar: string;
 };
 
-const seed: Booking[] = [
-  { id: "BK002", attendee: "Neha Kumari", avatar: "https://i.pravatar.cc/40?img=1", venue: "Neha KKK Banquet H..", date: "Oct 15 · 07:00 PM", guests: 1200, amount: "Rs. 150,000", status: "Complete" },
-  { id: "BK001", attendee: "Rajesh Kumar", avatar: "https://i.pravatar.cc/40?img=2", venue: "NJ J Marriage Garden", date: "Oct 10 · 08:10 PM", guests: 1000, amount: "Rs. 100,000", status: "Complete" },
-  { id: "BK003", attendee: "Vikas Tiwari", avatar: "https://i.pravatar.cc/40?img=3", venue: "Royal Vista Banquet H..", date: "Oct 20 · 09:00 PM", guests: 1500, amount: "Rs. 160,000", status: "Pending" },
-  { id: "BK004", attendee: "Amit Ranjan", avatar: "https://i.pravatar.cc/40?img=4", venue: "Ranchi Haveli Banquet", date: "Oct 07 · 08:10 PM", guests: 2000, amount: "Rs. 170,000", status: "Complete" },
-  { id: "BK005", attendee: "Priya Sinha", avatar: "https://i.pravatar.cc/40?img=5", venue: "The Grand Horizon Ba..", date: "Oct 11 · 08:10 PM", guests: 1000, amount: "Rs. 180,000", status: "Cancelled" },
-  { id: "BK006", attendee: "Aditi Nair", avatar: "https://i.pravatar.cc/40?img=6", venue: "Green Valley Celebrati..", date: "Oct 10 · 08:10 PM", guests: 2500, amount: "Rs. 190,000", status: "Pending" },
-  { id: "BK007", attendee: "Deepak Sahu", avatar: "https://i.pravatar.cc/40?img=7", venue: "Golden Leaf Banquet..", date: "Oct 15 · 07:00 PM", guests: 1500, amount: "Rs. 200,000", status: "Complete" },
-  { id: "BK008", attendee: "Arjun Mehta", avatar: "https://i.pravatar.cc/40?img=8", venue: "Harmony Palace Ranch..", date: "Oct 20 · 09:00 PM", guests: 2000, amount: "Rs. 210,000", status: "Complete" },
-];
-
 export default function BookingOverSight() {
-  const [data, setData] = useState<Booking[]>(seed);
+  const [data, setData] = useState<Booking[]>([]);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const perPage = 10;
 
-  // ⬇️ FILTER STATE ADDED
-  const [statusFilter, setStatusFilter] = useState<"All" | "Complete" | "Pending" | "Cancelled">("All");
+  /* FILTER */
+  const [statusFilter, setStatusFilter] =
+    useState<StatusFilter>("All");
   const [filterOpen, setFilterOpen] = useState(false);
 
-  // floating action menu
+  /* ACTION MENU */
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [dropdownPosition, setDropdownPosition] = useState<{ x: number; y: number } | null>(null);
+  const [dropdownPosition, setDropdownPosition] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+
   const menuRef = useRef<HTMLDivElement | null>(null);
 
+  /* ================= FETCH BOOKINGS ================= */
   useEffect(() => {
-    function handler(e: MouseEvent) {
+    fetchBookingOversight({
+      page,
+      limit: perPage,
+      status: statusFilter === "All" ? undefined : statusFilter,
+      search: query || undefined,
+    })
+      .then((res) => {
+        const mapped: Booking[] = res.data.map((b: any) => ({
+          id: b._id,
+          attendee: b.attendee ?? "—",
+          venue: b.venue ?? "—",
+          date: b.date ?? "—",
+          guests: Number(b.guests) || 0,
+          amount: b.amount ?? "Rs. 0",
+          status: b.status as UIStatus, // ✅ backend already sends "Complete"
+          avatar:
+            b.avatar ??
+            "https://ui-avatars.com/api/?name=Guest&background=random",
+        }));
+
+        setData(mapped);
+        setTotal(res.pagination?.total || 0);
+      })
+      .catch((err) => {
+        console.error("Booking oversight fetch failed:", err);
+        setData([]);
+        setTotal(0);
+      });
+  }, [page, statusFilter, query]);
+
+  /* ================= CLOSE MENUS ================= */
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpenMenuId(null);
         setFilterOpen(false);
       }
-    }
+    };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // 🔎 FILTER + SEARCH MERGE
-  const filtered = useMemo(() => {
-    let list = data;
+  /* ================= PAGINATION ================= */
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const shown = useMemo(() => data, [data]);
 
-    if (statusFilter !== "All") {
-      list = list.filter((x) => x.status === statusFilter);
-    }
+  /* ================= ACTIONS ================= */
+  const setBookingStatusAction = async (
+    id: string,
+    status: UIStatus
+  ) => {
+    try {
+      // ✅ map UI → service safely
+      await updateBookingStatus(id, status);
 
-    if (query) {
-      const q = query.toLowerCase();
-      list = list.filter(
-        (x) =>
-          x.id.toLowerCase().includes(q) ||
-          x.attendee.toLowerCase().includes(q) ||
-          x.venue.toLowerCase().includes(q) ||
-          x.date.toLowerCase().includes(q)
+      setData((prev) =>
+        prev.map((b) => (b.id === id ? { ...b, status } : b))
       );
+      setOpenMenuId(null);
+    } catch (err) {
+      console.error("Status update failed:", err);
+      alert("Failed to update booking status");
     }
-    return list;
-  }, [data, statusFilter, query]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
-  const shown = filtered.slice((page - 1) * perPage, page * perPage);
-
-  const setBookingStatus = (id: string, status: Booking["status"]) => {
-    setData((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
-    setOpenMenuId(null);
   };
 
   const handleMenuToggle = (id: string, e: React.MouseEvent) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const menuWidth = 160;
+
     let x = rect.right - menuWidth;
     if (x < 8) x = rect.left;
-    if (x + menuWidth > window.innerWidth) x = Math.max(8, window.innerWidth - menuWidth - 8);
+    if (x + menuWidth > window.innerWidth) {
+      x = Math.max(8, window.innerWidth - menuWidth - 8);
+    }
+
     const y = rect.bottom + window.scrollY + 6;
     setDropdownPosition({ x, y });
     setOpenMenuId((prev) => (prev === id ? null : id));
   };
 
-  const totalRevenue = data.reduce((s, b) => s + Number(b.amount.replace(/[^0-9]/g, "")), 0);
+  /* ================= METRICS ================= */
+  const totalRevenue = data.reduce(
+    (s, b) => s + Number(b.amount.replace(/[^0-9]/g, "")),
+    0
+  );
   const totalDeposits = 8340;
-  const activeBookings = data.filter((d) => d.status === "Complete").length;
-  const pendingIssues = data.filter((d) => d.status === "Pending").length;
+  const activeBookings = data.filter(
+    (d) => d.status === "Complete"
+  ).length;
+  const pendingIssues = data.filter(
+    (d) => d.status === "Pending"
+  ).length;
 
+  /* ================= UI ================= */
   return (
     <div className="p-6 w-full overflow-auto">
-      {/* === TOP METRIC CARDS (UNCHANGED) === */}
+      {/* === METRICS === */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-white border border-gray-200/100 rounded-xl p-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-red-50 text-red-600 rounded-full w-10 h-10 flex items-center justify-center">₹</div>
-            <div>
-              <div className="text-xs text-gray-500">Total Revenue</div>
-              <div className="text-xl font-semibold">Rs. {totalRevenue.toLocaleString()}/-</div>
-              <div className="text-xs text-gray-400">Last Update: Oct 10, 2025</div>
+        {[
+          ["₹", "Total Revenue", `Rs. ${totalRevenue.toLocaleString()}/-`],
+          ["D", "Total Deposits Collected", totalDeposits.toLocaleString()],
+          ["B", "Active Bookings", activeBookings],
+          ["!", "Pending Issues", pendingIssues],
+        ].map(([icon, label, value]) => (
+          <div key={label} className="bg-white border border-gray-200/100 rounded-xl p-4">
+            <div className="flex gap-3">
+              <div className="bg-red-50 text-red-600 w-10 h-10 flex items-center justify-center rounded-full">
+                {icon}
+              </div>
+              <div>
+                <div className="text-xs text-gray-500">{label}</div>
+                <div className="text-xl font-semibold">{value}</div>
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="bg-white border border-gray-200/100 rounded-xl p-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-red-50 text-red-600 rounded-full w-10 h-10 flex items-center justify-center">D</div>
-            <div>
-              <div className="text-xs text-gray-500">Total Deposits Collected</div>
-              <div className="text-xl font-semibold">{totalDeposits.toLocaleString()}</div>
-              <div className="text-xs text-gray-400">Last Update: Oct 10, 2025</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200/100 rounded-xl p-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-red-50 text-red-600 rounded-full w-10 h-10 flex items-center justify-center">B</div>
-            <div>
-              <div className="text-xs text-gray-500">Active Bookings</div>
-              <div className="text-xl font-semibold">{activeBookings}</div>
-              <div className="text-xs text-gray-400">Last Update: Oct 10, 2025</div>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200/100 rounded-xl p-4">
-          <div className="flex items-center gap-3">
-            <div className="bg-red-50 text-red-600 rounded-full w-10 h-10 flex items-center justify-center">!</div>
-            <div>
-              <div className="text-xs text-gray-500">Pending Issues</div>
-              <div className="text-xl font-semibold">{pendingIssues}</div>
-              <div className="text-xs text-gray-400">Last Update: Oct 10, 2025</div>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* === HEADER (search + filter) === */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="px-3 py-1 rounded-full bg-red-50 text-red-500">All</div>
+      {/* === HEADER === */}
+      <div className="flex justify-between mb-4">
+        <div className="px-3 py-1 rounded-full bg-red-50 text-red-500">
+          {statusFilter}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex gap-3">
           <div className="flex items-center gap-2 border border-gray-200/100 rounded-lg px-3 py-1">
-            <Search size={16} className="text-gray-500" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="outline-none text-sm" />
+            <Search size={16} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search"
+              className="outline-none text-sm"
+            />
           </div>
 
-          {/* 🔽 FILTER DROPDOWN */}
           <div className="relative">
             <button
               onClick={() => setFilterOpen((p) => !p)}
-              className="flex items-center gap-2 border border-gray-200/100 px-3 py-1 rounded-lg text-sm hover:bg-gray-100"
+              className="flex items-center gap-2 border border-gray-200/100 px-3 py-1 rounded-lg text-sm"
             >
               <Filter size={16} /> Filter
             </button>
 
             {filterOpen && (
-              <div
-                className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-md w-44 z-50"
-              >
-                {(["All", "Complete", "Pending", "Cancelled"] as const).map((item) => (
-                  <button
-                    key={item}
-                    onClick={() => {
-                      setStatusFilter(item);
-                      setFilterOpen(false);
-                      setPage(1);
-                    }}
-                    className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-2 text-sm"
-                  >
-                    {statusFilter === item && <Check size={14} className="text-red-500" />} {item}
-                  </button>
-                ))}
+              <div className="absolute right-0 top-10 bg-white border border-gray-200/100 rounded-lg shadow w-44 z-50">
+                {(["All", "Complete", "Pending", "Cancelled"] as const).map(
+                  (item) => (
+                    <button
+                      key={item}
+                      onClick={() => {
+                        setStatusFilter(item);
+                        setFilterOpen(false);
+                        setPage(1);
+                      }}
+                      className="w-full px-4 py-2 text-left hover:bg-gray-100 flex gap-2 text-sm"
+                    >
+                      {statusFilter === item && (
+                        <Check size={14} className="text-red-500" />
+                      )}
+                      {item}
+                    </button>
+                  )
+                )}
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* === TABLE (unchanged) === */}
+      {/* === TABLE === */}
       <div className="overflow-auto bg-white border border-gray-200/100 rounded-xl">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-gray-600 border border-gray-200/100">
+          <thead className="bg-gray-50">
             <tr>
-              <th className="px-4 py-3"><input type="checkbox" /></th>
+              <th className="px-4 py-3" />
               <th className="px-4 py-3 text-left">Booking ID</th>
               <th className="px-4 py-3 text-left">Attendee Name</th>
-              <th className="px-4 py-3 text-left">Venu Name</th>
+              <th className="px-4 py-3 text-left">Venue Name</th>
               <th className="px-4 py-3 text-left">Date & Time</th>
               <th className="px-4 py-3 text-left">Guest</th>
               <th className="px-4 py-3 text-left">Amount</th>
@@ -203,42 +248,35 @@ export default function BookingOverSight() {
               <th className="px-4 py-3 text-center">Action</th>
             </tr>
           </thead>
+
           <tbody>
             {shown.map((b) => (
-              <tr key={b.id} className="border border-gray-200/100 last:border-b-0 hover:bg-gray-50">
-                <td className="px-4 py-3"><input type="checkbox" /></td>
+              <tr key={b.id} className="border border-gray-200/100 hover:bg-gray-50">
+                <td className="px-4 py-3">
+                  <input type="checkbox" />
+                </td>
                 <td className="px-4 py-3">{b.id}</td>
-                <td className="px-4 py-3 flex items-center gap-3">
-                  <img src={b.avatar} className="w-8 h-8 rounded-full object-cover" />
-                  <div>
-                    <div className="font-medium">{b.attendee}</div>
-                  </div>
+                <td className="px-4 py-3 flex gap-3 items-center">
+                  <img src={b.avatar} className="w-8 h-8 rounded-full" />
+                  {b.attendee}
                 </td>
                 <td className="px-4 py-3">{b.venue}</td>
                 <td className="px-4 py-3">{b.date}</td>
                 <td className="px-4 py-3">{b.guests}</td>
                 <td className="px-4 py-3">{b.amount}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      b.status === "Complete"
-                        ? "bg-green-100 text-green-700"
-                        : b.status === "Pending"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {b.status}
-                  </span>
-                </td>
+                <td className="px-4 py-3">{b.status}</td>
                 <td className="px-4 py-3 text-center">
-                  <button onClick={(e) => handleMenuToggle(b.id, e)} className="p-1 rounded hover:bg-gray-100">
+                  <button
+                    onClick={(e) => handleMenuToggle(b.id, e)}
+                    className="p-1 hover:bg-gray-100 rounded"
+                  >
                     <MoreVertical size={16} />
                   </button>
                 </td>
               </tr>
             ))}
-            {filtered.length === 0 && (
+
+            {shown.length === 0 && (
               <tr>
                 <td colSpan={9} className="text-center py-6 text-gray-400">
                   No records found
@@ -249,38 +287,54 @@ export default function BookingOverSight() {
         </table>
       </div>
 
-      {/* === FLOATING ACTION MENU === */}
+      {/* === FLOATING MENU === */}
       {openMenuId && dropdownPosition && (
         <div
           ref={menuRef}
-          className="fixed bg-white border border-gray-200/100 rounded-lg shadow-md text-sm w-40 py-1 z-50"
+          className="fixed bg-white border border-gray-200/100 rounded-lg shadow text-sm w-40 py-1 z-50"
           style={{ top: dropdownPosition.y, left: dropdownPosition.x }}
         >
-          <button className="w-full text-left px-4 py-2 hover:bg-gray-100" onClick={() => alert("View " + openMenuId)}>
+          <button className="w-full px-4 py-2 text-left hover:bg-gray-100">
             View
           </button>
-          <button className="w-full text-left px-4 py-2 hover:bg-gray-100" onClick={() => setBookingStatus(openMenuId!, "Complete")}>
+          <button
+            onClick={() => setBookingStatusAction(openMenuId, "Complete")}
+            className="w-full px-4 py-2 text-left hover:bg-gray-100"
+          >
             Mark Complete
           </button>
-          <button className="w-full text-left px-4 py-2 hover:bg-gray-100" onClick={() => setBookingStatus(openMenuId!, "Cancelled")}>
+          <button
+            onClick={() => setBookingStatusAction(openMenuId, "Cancelled")}
+            className="w-full px-4 py-2 text-left hover:bg-gray-100"
+          >
             Cancel Booking
           </button>
         </div>
       )}
 
       {/* === FOOTER === */}
-      <div className="flex items-center justify-between mt-4 text-sm text-gray-500">
+      <div className="flex justify-between mt-4 text-sm text-gray-500">
         <div>
-          Showing {Math.min((page - 1) * perPage + 1, filtered.length)} to{" "}
-          {Math.min(page * perPage, filtered.length)} out of {filtered.length} records
+          Showing {(page - 1) * perPage + 1} to{" "}
+          {Math.min(page * perPage, total)} of {total}
         </div>
 
-        <div className="flex items-center gap-2">
-          <button disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-8 w-8 border rounded-full flex items-center justify-center">
+        <div className="flex gap-2">
+          <button
+            disabled={page === 1}
+            onClick={() => setPage((p) => p - 1)}
+            className="h-8 w-8 border border-gray-200/100 rounded-full flex items-center justify-center"
+          >
             <ChevronLeft size={16} />
           </button>
-          <div className="h-8 w-8 border border-gray-200/100 rounded-full flex items-center justify-center bg-gray-800 text-white">{page}</div>
-          <button disabled={page === totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="h-8 w-8 border rounded-full flex items-center justify-center">
+          <div className="h-8 w-8 bg-gray-800 text-white rounded-full flex items-center justify-center">
+            {page}
+          </div>
+          <button
+            disabled={page === totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="h-8 w-8 border border-gray-200/100 rounded-full flex items-center justify-center"
+          >
             <ChevronRight size={16} />
           </button>
         </div>

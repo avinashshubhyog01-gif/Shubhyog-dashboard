@@ -1,6 +1,6 @@
-;
+
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
-// import { googleSignIn } from '../../services/authService'; // Commented for demo - backend disabled
+import { googleSignIn } from '../../services/authService'; // Commented for demo - backend disabled
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
@@ -15,36 +15,36 @@ const GoogleLoginButton: React.FC<GoogleLoginButtonProps> = ({ role, onError }) 
 
   const handleSuccess = async (credentialResponse: CredentialResponse) => {
     // DEMO MODE: Backend API call commented out for UI demo
-    // try {
-    //   if (!credentialResponse.credential) {
-    //     throw new Error('No credential received');
-    //   }
+    try {
+      if (!credentialResponse.credential) {
+        throw new Error('No credential received');
+      }
 
-    //   const res = await googleSignIn(credentialResponse.credential, role);
+      const res = await googleSignIn(credentialResponse.credential, role);
       
-    //   if (res.token) {
-    //     // Store token and user info
-    //     localStorage.setItem('authToken', res.token);
-    //     // Set role in context and legacy key
-    //     setRole(role);
-    //     localStorage.setItem('userRole', role);
-    //     if (res.user) {
-    //       localStorage.setItem('userEmail', res.user.email);
-    //       localStorage.setItem('userName', res.user.name);
-    //     }
+      if (res.token) {
+        // Store token and user info
+        localStorage.setItem('authToken', res.token);
+        // Set role in context and legacy key
+        setRole(role);
+        localStorage.setItem('userRole', role);
+        if (res.user) {
+          localStorage.setItem('userEmail', res.user.email);
+          localStorage.setItem('userName', res.user.name);
+        }
         
-    //     // Redirect to dashboard
-    //     navigate('/dashboard');
-    //   } else {
-    //     const errorMsg = res.error || 'Google sign-in failed';
-    //     console.error(errorMsg);
-    //     onError?.(errorMsg);
-    //   }
-    // } catch (err) {
-    //   const errorMsg = err instanceof Error ? err.message : 'Error during Google sign-in';
-    //   console.error('Error during Google sign-in:', err);
-    //   onError?.(errorMsg);
-    // }
+        // Redirect to dashboard
+        navigate('/dashboard');
+      } else {
+        const errorMsg = res.error || 'Google sign-in failed';
+        console.error(errorMsg);
+        onError?.(errorMsg);
+      }
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Error during Google sign-in';
+      console.error('Error during Google sign-in:', err);
+      onError?.(errorMsg);
+    }
     
     // Demo: Simulate successful Google sign-in for UI demo
     try {

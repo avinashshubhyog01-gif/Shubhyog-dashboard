@@ -3,11 +3,16 @@ import React from "react";
 interface Props {
   title: string;
   value: string;
-  icon?: React.ElementType; // 👈 optional (IMPORTANT)
+  icon?: React.ElementType;
   lastUpdated: string;
 }
 
 const StatCard = ({ title, value, icon: Icon, lastUpdated }: Props) => {
+  // ✅ FORMAT DATE HERE (ISO → DD-MM-YYYY)
+  const formattedDate = new Date(lastUpdated)
+    .toLocaleDateString("en-GB") // 07/01/2026
+    .replaceAll("/", "-");       // 07-01-2026
+
   return (
     <div className="bg-white border border-gray-200/100 rounded-xl p-5 flex flex-col gap-3 hover:shadow-md transition">
       {/* TOP */}
@@ -28,7 +33,7 @@ const StatCard = ({ title, value, icon: Icon, lastUpdated }: Props) => {
 
       {/* LAST UPDATED */}
       <p className="text-xs text-gray-400">
-        Last updated · {lastUpdated}
+        Last updated · {formattedDate}
       </p>
     </div>
   );

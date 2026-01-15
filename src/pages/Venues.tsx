@@ -1,35 +1,61 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Calendar, Filter, Plus, Edit, Trash2, MapPin } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { fetchVenues, deleteVenue } from "../services/venueService";
+import { environment } from "../environments/environment";
 
-const initialVenues = [
-  {
-    id: 1,
-    name: "NJJ Marriage Garden",
-    category: "Theme Party",
-    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c",
-    address: "Someshwari Nagar, Bajra",
-    price: "₹1,00,000",
-  },
-  {
-    id: 2,
-    name: "Royal Heritage Palace",
-    category: "Destination Wedding",
-    image: "https://images.unsplash.com/photo-1530133532239-eda6f53fcf0f",
-    address: "Boring Road, Patna",
-    price: "₹4,00,000",
-  },
-];
+/* ---------------- TYPES ---------------- */
+type VenueUI = {
+  id: string;
+  name: string;
+  category: string;
+  image: string;
+  address: string;
+  price: string;
+};
 
 const Venues = () => {
   const navigate = useNavigate();
-  const [venueList, setVenueList] = useState(initialVenues);
+  const [venueList, setVenueList] = useState<VenueUI[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
 
-  const handleDelete = (id: number) => {
-    if (window.confirm("Are you sure you want to delete this venue?")) {
-      // DEMO MODE: Backend API call commented out
-      // In production, send delete request to API
-      setVenueList((prev) => prev.filter((venue) => venue.id !== id));
+  /* ---------------- LOAD VENUES ---------------- */
+  const loadVenues = async () => {
+    try {
+      const res = await fetchVenues({ page, limit: 10 });
+
+      const formatted: VenueUI[] = res.data.map((v: any) => ({
+        id: v._id,
+        name: v.name,
+        category: v.category,
+        image: v.image.startsWith("http")
+          ? v.image
+          : `${environment.imageApiUrl}/${v.image}`,
+        address: v.address,
+        price: `₹${v.price.toLocaleString("en-IN")}`,
+      }));
+
+      setVenueList(formatted);
+      setTotal(res.pagination?.total || 0);
+    } catch (error: any) {
+      console.error("Failed to load venues:", error.message);
+    }
+  };
+
+  useEffect(() => {
+    loadVenues();
+  }, [page]);
+
+  /* ---------------- DELETE ---------------- */
+  const handleDelete = async (id: string) => {
+    if (!window.confirm("Are you sure you want to delete this venue?")) return;
+
+    try {
+      await deleteVenue(id);
+      setVenueList((prev) => prev.filter((v) => v.id !== id));
+    } catch (error: any) {
+      alert(error.message || "Failed to delete venue");
     }
   };
 
@@ -78,15 +104,15 @@ const Venues = () => {
                 {venue.category}
               </span>
 
-              {/* Action Icons */}
+              {/* ACTION ICONS */}
               <div className="absolute top-3 right-3 flex gap-2">
-                <button 
+                <button
                   onClick={() => navigate(`/venues/edit/${venue.id}`)}
                   className="bg-white rounded-full p-2 shadow hover:bg-gray-100 text-gray-700 cursor-pointer"
                 >
                   <Edit size={15} />
                 </button>
-                <button 
+                <button
                   onClick={() => handleDelete(venue.id)}
                   className="bg-white rounded-full p-2 shadow hover:bg-gray-100 text-red-500 cursor-pointer"
                 >
@@ -112,23 +138,32 @@ const Venues = () => {
           </div>
         ))}
       </div>
+
+      {/* PAGINATION (UI ONLY FOR NOW) */}
       <div className="flex justify-between items-center text-sm text-gray-500 mt-6">
-        <span>Showing 1 to 10 out of 50 records</span>
+        <span>
+          Showing {(page - 1) * 10 + 1} to{" "}
+          {Math.min(page * 10, total)} out of {total} records
+        </span>
 
         <div className="flex gap-2 items-center">
-          <button className="h-8 w-8 border border-gray-200 rounded-full flex justify-center items-center text-gray-600">
+          <button
+            disabled={page === 1}
+            onClick={() => setPage((p) => Math.max(p - 1, 1))}
+            className="h-8 w-8 border border-gray-200 rounded-full flex justify-center items-center text-gray-600"
+          >
             &lt;
           </button>
+
           <button className="h-8 w-8 border border-gray-400 text-white bg-gray-800 rounded-full flex justify-center items-center">
-            1
+            {page}
           </button>
-          <button className="h-8 w-8 border border-gray-200 rounded-full flex justify-center items-center">
-            2
-          </button>
-          <button className="h-8 w-8 border border-gray-200 rounded-full flex justify-center items-center">
-            3
-          </button>
-          <button className="h-8 w-8 border border-gray-200 rounded-full flex justify-center items-center text-gray-600">
+
+          <button
+            disabled={page * 10 >= total}
+            onClick={() => setPage((p) => p + 1)}
+            className="h-8 w-8 border border-gray-200 rounded-full flex justify-center items-center text-gray-600"
+          >
             &gt;
           </button>
         </div>
