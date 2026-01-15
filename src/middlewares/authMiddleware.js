@@ -1,7 +1,7 @@
 // shubhyog_backend/src/middlewares/authMiddleware.js
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "shubhyog_secret";
+const JWT_SECRET = process.env.JWT_SECRET;
 
 /* =====================================================
    PROTECT – VERIFY JWT
