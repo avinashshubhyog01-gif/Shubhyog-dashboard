@@ -112,14 +112,24 @@ export async function requestSuperAdminOtp(req, res) {
     }
 
     const otp = await issueOtp(String(mobile), "superadmin");
-    console.log(`OTP for SUPERADMIN ${mobile}: ${otp}`);
 
+    // 👇 DEV MODE: send OTP in response
+    if (process.env.NODE_ENV !== "production") {
+      return res.json({
+        message: "OTP sent to SuperAdmin (DEV MODE)",
+        otp, // ⚠️ frontend will show alert
+      });
+    }
+
+    // ✅ PROD MODE: never expose OTP
     res.json({ message: "OTP sent to SuperAdmin" });
+
   } catch (err) {
-    console.error(err);
+    console.error("SuperAdmin OTP Error:", err);
     res.status(500).json({ message: "Failed to send OTP" });
   }
 }
+
 
 export async function verifySuperAdminOtp(req, res) {
   try {
