@@ -1,24 +1,18 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema({
   mobile: {
     type: String,
-    required: true,
-    unique: true, // ✅ KEEP THIS
+    required: true
   },
-
-  roles: {
-    type: [String],
-    enum: ["user", "superadmin", "banquetadmin"],
-    default: ["user"],
-  },
-
-  name: String,
-
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
+  name: { type: String },
+  role: { type: String, enum: ['superadmin', 'banquetadmin', 'user'], required: true },
+  // Add more fields as needed (email, address, etc.)
+  createdAt: { type: Date, default: Date.now }
 });
 
-export default mongoose.model("User", userSchema);
+// ✅ Compound unique index on mobile + role (allows same mobile with different roles)
+userSchema.index({ mobile: 1, role: 1 }, { unique: true });
+
+const User = mongoose.model('User', userSchema);
+export default User;
