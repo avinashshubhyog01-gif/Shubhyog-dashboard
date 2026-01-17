@@ -26,36 +26,48 @@ const FILTER_OPTIONS: BookingFilter[] = [
   "Cancelled",
 ];
 
-const statusClasses: Record<BookingStatus | "Default", string> = {
+const statusClasses: Record<BookingStatus, string> = {
   Completed: "bg-green-100 text-green-600",
   Pending: "bg-yellow-100 text-yellow-600",
   Cancelled: "bg-red-100 text-red-600",
-  Default: "bg-gray-100 text-gray-600",
 };
 
 /* ---------------- COMPONENT ---------------- */
 const Bookings = () => {
   const navigate = useNavigate();
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
+  /* DATA */
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  /* FILTER */
   const [filter, setFilter] = useState<BookingFilter>("All");
   const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement | null>(null);
 
+  /* ACTION MENU */
   const [activeRow, setActiveRow] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const [page, setPage] = useState(1);
+  /* PAGINATION */
   const perPage = 10;
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   /* ---------------- FETCH BOOKINGS ---------------- */
   useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+
     fetchBookings({
       status: filter === "All" ? undefined : filter,
       page,
       limit: perPage,
     })
       .then((res) => {
+        if (!mounted) return;
+
         const mapped: Booking[] = res.data.map((b: any) => ({
           id: b._id,
           attendee: b.attendee ?? "—",
@@ -68,26 +80,36 @@ const Bookings = () => {
             : "—",
           guests: Number(b.guests) || 0,
           amount: `Rs. ${(Number(b.amount) || 0).toLocaleString()}`,
-          status:
-            b.status === "Completed" ||
-            b.status === "Pending" ||
-            b.status === "Cancelled"
-              ? b.status
-              : "Pending",
+          status: b.status,
         }));
 
         setBookings(mapped);
+        setTotalPages(res.pagination?.totalPages || 1);
       })
-      .catch(() => setBookings([]));
+      .catch(() => {
+        if (mounted) setBookings([]);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
   }, [filter, page]);
 
-  /* ---------------- CLOSE MENU ---------------- */
+  /* ---------------- CLOSE MENUS ON OUTSIDE CLICK ---------------- */
   useEffect(() => {
     const handler = (e: MouseEvent) => {
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
+        setFilterOpen(false);
+      }
+
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setActiveRow(null);
       }
     };
+
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
@@ -95,6 +117,7 @@ const Bookings = () => {
   /* ---------------- MENU TOGGLE ---------------- */
   const toggleMenu = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
 
     setMenuPos({
@@ -111,7 +134,14 @@ const Bookings = () => {
 
     try {
       await deleteBooking(id);
-      setBookings((prev) => prev.filter((b) => b.id !== id));
+
+      // If last item on page deleted, move back a page
+      if (bookings.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      } else {
+        setBookings((prev) => prev.filter((b) => b.id !== id));
+      }
+
       setActiveRow(null);
     } catch {
       alert("Failed to delete booking");
@@ -121,22 +151,24 @@ const Bookings = () => {
   /* ---------------- RENDER ---------------- */
   return (
     <div className="w-full p-6">
+      {/* HEADER */}
       <div className="flex items-center justify-between mb-6">
-        <button className="flex items-center gap-2 border border-gray-200 px-4 py-2 rounded-lg text-sm">
+        <button className="flex items-center gap-2 border border-gray-200/100 px-4 py-2 rounded-lg text-sm">
           October 2025 <Calendar size={16} />
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="relative">
+          {/* FILTER */}
+          <div ref={filterRef} className="relative">
             <button
               onClick={() => setFilterOpen((p) => !p)}
-              className="border border-gray-200 px-4 py-2 rounded-lg text-sm"
+              className="border border-gray-200/100 px-4 py-2 rounded-lg text-sm"
             >
               Filter
             </button>
 
             {filterOpen && (
-              <div className="absolute bg-white border border-gray-200 shadow rounded-lg w-36 mt-2 right-0 z-20">
+              <div className="absolute right-0 mt-2 w-36 bg-white border border-gray-200/100 shadow rounded-lg z-20">
                 {FILTER_OPTIONS.map((x) => (
                   <button
                     key={x}
@@ -156,16 +188,17 @@ const Bookings = () => {
 
           <button
             onClick={() => navigate("/bookings/add")}
-            className="bg-red-500 text-white px-5 py-2 rounded-full text-sm hover:bg-red-600 transition"
+            className="bg-red-500 text-white px-5 py-2 rounded-full text-sm hover:bg-red-600"
           >
             + Add New Booking
           </button>
         </div>
       </div>
 
-      <div className="overflow-auto border border-gray-200 rounded-xl bg-white">
+      {/* TABLE */}
+      <div className="overflow-auto border border-gray-200/100 rounded-xl bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b">
+          <thead className="bg-gray-50 border border-gray-200/100">
             <tr>
               <th className="px-4 py-3" />
               <th className="px-4 py-3">ID</th>
@@ -180,41 +213,48 @@ const Bookings = () => {
           </thead>
 
           <tbody>
-            {bookings.map((b) => (
-              <tr key={b.id} className="border-t hover:bg-gray-50 transition">
-                <td className="px-4 py-3">
-                  <input type="checkbox" />
-                </td>
-                <td className="px-4 py-3">{b.id}</td>
-                <td className="px-4 py-3 flex items-center gap-2">
-                  <img src={b.image} className="h-8 w-8 rounded-full" />
-                  {b.attendee}
-                </td>
-                <td className="px-4 py-3">{b.venue}</td>
-                <td className="px-4 py-3">{b.date}</td>
-                <td className="px-4 py-3 text-center">{b.guests}</td>
-                <td className="px-4 py-3 text-right">{b.amount}</td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`px-3 py-1 text-xs rounded-full font-medium ${
-                      statusClasses[b.status]
-                    }`}
-                  >
-                    {b.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-center">
-                  <button
-                    onClick={(e) => toggleMenu(b.id, e)}
-                    className="h-8 w-8 rounded-full hover:bg-gray-200"
-                  >
-                    ⋮
-                  </button>
+            {loading && (
+              <tr>
+                <td colSpan={9} className="text-center py-6 text-gray-400">
+                  Loading bookings...
                 </td>
               </tr>
-            ))}
+            )}
 
-            {bookings.length === 0 && (
+            {!loading &&
+              bookings.map((b) => (
+                <tr key={b.id} className="border border-gray-200/100 hover:bg-gray-50">
+                  <td className="px-4 py-3">
+                    <input type="checkbox" />
+                  </td>
+                  <td className="px-4 py-3">{b.id}</td>
+                  <td className="px-4 py-3 flex items-center gap-2">
+                    <img src={b.image} className="h-8 w-8 rounded-full" />
+                    {b.attendee}
+                  </td>
+                  <td className="px-4 py-3">{b.venue}</td>
+                  <td className="px-4 py-3">{b.date}</td>
+                  <td className="px-4 py-3 text-center">{b.guests}</td>
+                  <td className="px-4 py-3 text-right">{b.amount}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`px-3 py-1 text-xs rounded-full font-medium ${statusClasses[b.status]}`}
+                    >
+                      {b.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <button
+                      onClick={(e) => toggleMenu(b.id, e)}
+                      className="h-8 w-8 rounded-full hover:bg-gray-200"
+                    >
+                      ⋮
+                    </button>
+                  </td>
+                </tr>
+              ))}
+
+            {!loading && bookings.length === 0 && (
               <tr>
                 <td colSpan={9} className="text-center py-6 text-gray-400">
                   No records found
@@ -225,10 +265,44 @@ const Bookings = () => {
         </table>
       </div>
 
+      {/* PAGINATION */}
+      <div className="flex justify-center gap-2 mt-6">
+        <button
+          disabled={page === 1}
+          onClick={() => setPage((p) => p - 1)}
+          className="px-3 py-1 rounded hover:bg-gray-200 disabled:opacity-40"
+        >
+          ←
+        </button>
+
+        {Array.from({ length: totalPages }).map((_, i) => (
+          <button
+            key={i}
+            onClick={() => setPage(i + 1)}
+            className={`w-8 h-8 rounded-full ${
+              page === i + 1
+                ? "bg-gray-800 text-white"
+                : "hover:bg-gray-200"
+            }`}
+          >
+            {i + 1}
+          </button>
+        ))}
+
+        <button
+          disabled={page === totalPages}
+          onClick={() => setPage((p) => p + 1)}
+          className="px-3 py-1 rounded hover:bg-gray-200 disabled:opacity-40"
+        >
+          →
+        </button>
+      </div>
+
+      {/* ACTION MENU */}
       {activeRow && menuPos && (
         <div
           ref={menuRef}
-          className="fixed bg-white border border-gray-200 rounded-lg shadow-xl text-sm w-32 z-50"
+          className="fixed bg-white border border-gray-200/100 rounded-lg shadow-xl text-sm w-32 z-50"
           style={{ top: menuPos.y, left: menuPos.x }}
         >
           <button
@@ -237,9 +311,8 @@ const Bookings = () => {
           >
             Edit
           </button>
-
           <button
-            className="w-full text-left px-4 py-2 hover:bg-red-50 text-red-600"
+            className="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50"
             onClick={() => handleDelete(activeRow)}
           >
             Delete

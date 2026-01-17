@@ -1,34 +1,58 @@
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { BanquetCategory } from "../services/banquetCategory.service";
+import {
+  fetchCategories,
+  createCategory,
+  updateCategory,
+  toggleCategoryStatus,
+  deleteCategory,
+} from "../services/banquetCategory.service";
 
-interface Category {
-  id: number;
-  name: string;
-  status: boolean;
-}
+type Category = BanquetCategory;
+
+
+/* ===================================================== */
+/* ================= MAIN COMPONENT ==================== */
+/* ===================================================== */
 
 export default function Categories() {
-  const [categories, setCategories] = useState<Category[]>([
-    { id: 1, name: "Catering Service", status: true },
-    { id: 2, name: "Photography & Videography", status: true },
-    { id: 3, name: "Drone Coverage", status: false },
-    { id: 4, name: "Hospitality Desk", status: true },
-    { id: 5, name: "Live Band / Singer", status: true },
-    { id: 6, name: "Stage & Backdrop Design", status: true },
-    { id: 7, name: "AC Rooms", status: false },
-    { id: 8, name: "Exhibition Setup", status: true },
-    { id: 9, name: "Parking Facility", status: false },
-    { id: 10, name: "Security Staff", status: true },
-    { id: 11, name: "Decoration Lights", status: true },
-    { id: 12, name: "Power Backup", status: true },
-  ]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  /* UI STATES */
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openAdd, setOpenAdd] = useState(false);
   const [editCategory, setEditCategory] = useState<Category | null>(null);
-  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  /* PAGINATION */
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
   const menuRef = useRef<HTMLDivElement>(null);
 
+  /* ---------------- FETCH DATA ---------------- */
+  async function loadCategories() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const res = await fetchCategories(page, 10);
+      setCategories(res.data);
+      setTotalPages(res.pagination.totalPages);
+    } catch (err: any) {
+      setError(err.message || "Failed to load categories");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadCategories();
+  }, [page]);
+
+  /* ---------------- CLICK OUTSIDE MENU ---------------- */
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -39,16 +63,23 @@ export default function Categories() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // Pagination
-  const itemsPerPage = 10;
-  const [page, setPage] = useState(1);
-  const totalPages = Math.ceil(categories.length / itemsPerPage);
-  const shown = categories.slice((page - 1) * itemsPerPage, page * itemsPerPage);
+  /* ---------------- ACTIONS ---------------- */
+  async function onToggleStatus(id: string) {
+    await toggleCategoryStatus(id);
+    loadCategories();
+  }
+
+  async function onDeleteCategory() {
+    if (!deleteId) return;
+    await deleteCategory(deleteId);
+    setDeleteId(null);
+    loadCategories();
+  }
 
   return (
     <div className="p-6">
       {/* HEADER */}
-      <div className="flex justify-end items-center mb-5">
+      <div className="flex justify-end mb-5">
         <button
           onClick={() => setOpenAdd(true)}
           className="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600"
@@ -57,84 +88,92 @@ export default function Categories() {
         </button>
       </div>
 
+      {/* ERROR */}
+      {error && <p className="text-red-500 text-center mb-4">{error}</p>}
+
+      {/* LOADING */}
+      {loading && (
+        <p className="text-gray-500 text-center mb-4">Loading categories…</p>
+      )}
+
       {/* TABLE */}
-      <table className="w-full text-gray-700 mt-4">
-        <thead>
-          <tr className="bg-gray-100 text-left">
-            <th className="py-3 px-3 w-[60%]">Category Name</th>
-            <th className="py-3 px-3 text-center">Status</th>
-            <th className="py-3 px-3 text-center w-[80px]">Action</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {shown.map((cat) => (
-            <tr key={cat.id} className="border border-gray-200/100 hover:bg-gray-50">
-              <td className="py-3 px-3">{cat.name}</td>
-
-              {/* FIXED — Status Toggle */}
-              <td className="py-3 px-3 text-center">
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={cat.status}
-                    onChange={() =>
-                      setCategories((prev) =>
-                        prev.map((c) =>
-                          c.id === cat.id ? { ...c, status: !c.status } : c
-                        )
-                      )
-                    }
-                    className="sr-only peer"
-                  />
-
-                  <div className="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:bg-red-600 transition"></div>
-                  <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition peer-checked:translate-x-5"></div>
-                </label>
-              </td>
-
-              {/* FIXED — Action Menu */}
-              <td className="py-3 px-3 text-center relative">
-                <button
-                  className="p-1 rounded-full hover:bg-gray-200"
-                  onClick={() => setOpenMenuId(cat.id === openMenuId ? null : cat.id)}
-                >
-                  ⋮
-                </button>
-
-                {openMenuId === cat.id && (
-                  <div
-                    ref={menuRef}
-                    className="absolute z-50 right-0 bg-white border border-gray-200/100 rounded-xl shadow-xl w-36 mt-1 overflow-hidden"
-                  >
-                    <button
-                      className="w-full px-4 py-2 hover:bg-gray-100 text-left text-sm"
-                      onClick={() => {
-                        setEditCategory(cat);
-                        setOpenMenuId(null);
-                      }}
-                    >
-                      ✏️ Edit
-                    </button>
-                    <button
-                      className="w-full px-4 py-2 hover:bg-gray-100 text-left text-sm text-red-600"
-                      onClick={() => {
-                        setDeleteId(cat.id);
-                        setOpenMenuId(null);
-                      }}
-                    >
-                      🗑 Delete
-                    </button>
-                  </div>
-                )}
-              </td>
+      {!loading && (
+        <table className="w-full text-gray-700">
+          <thead>
+            <tr className="bg-gray-100 text-left">
+              <th className="py-3 px-3 w-[60%]">Category Name</th>
+              <th className="py-3 px-3 text-center">Status</th>
+              <th className="py-3 px-3 text-center w-[80px]">Action</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+
+          <tbody>
+            {categories.map((cat) => (
+              <tr
+                key={cat._id}
+                className="border border-gray-200 hover:bg-gray-50"
+              >
+                <td className="py-3 px-3">{cat.name}</td>
+
+                {/* STATUS */}
+                <td className="py-3 px-3 text-center">
+                  <label className="relative inline-flex cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={cat.status}
+                      onChange={() => onToggleStatus(cat._id)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-gray-300 rounded-full peer-checked:bg-red-600 transition"></div>
+                    <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition peer-checked:translate-x-5"></div>
+                  </label>
+                </td>
+
+                {/* ACTION */}
+                <td className="py-3 px-3 text-center relative">
+                  <button
+                    className="p-1 rounded-full hover:bg-gray-200"
+                    onClick={() =>
+                      setOpenMenuId(openMenuId === cat._id ? null : cat._id)
+                    }
+                  >
+                    ⋮
+                  </button>
+
+                  {openMenuId === cat._id && (
+                    <div
+                      ref={menuRef}
+                      className="absolute right-0 z-50 bg-white border rounded-xl shadow-xl w-36 mt-1"
+                    >
+                      <button
+                        className="w-full px-4 py-2 text-left hover:bg-gray-100"
+                        onClick={() => {
+                          setEditCategory(cat);
+                          setOpenMenuId(null);
+                        }}
+                      >
+                        ✏️ Edit
+                      </button>
+                      <button
+                        className="w-full px-4 py-2 text-left text-red-600 hover:bg-gray-100"
+                        onClick={() => {
+                          setDeleteId(cat._id);
+                          setOpenMenuId(null);
+                        }}
+                      >
+                        🗑 Delete
+                      </button>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {/* PAGINATION */}
-      <div className="flex gap-2 mt-4 justify-center">
+      <div className="flex gap-2 mt-6 justify-center">
         <button
           disabled={page === 1}
           onClick={() => setPage(page - 1)}
@@ -148,7 +187,9 @@ export default function Categories() {
             key={i}
             onClick={() => setPage(i + 1)}
             className={`w-7 h-7 rounded-full ${
-              page === i + 1 ? "bg-gray-800 text-white" : "hover:bg-gray-200"
+              page === i + 1
+                ? "bg-gray-800 text-white"
+                : "hover:bg-gray-200"
             }`}
           >
             {i + 1}
@@ -168,9 +209,7 @@ export default function Categories() {
       {openAdd && (
         <AddCategoryModal
           onClose={() => setOpenAdd(false)}
-          onSave={(newCategory: Category) =>
-            setCategories((prev) => [...prev, newCategory])
-          }
+          onSaved={loadCategories}
         />
       )}
 
@@ -178,65 +217,55 @@ export default function Categories() {
         <EditCategoryModal
           cat={editCategory}
           onClose={() => setEditCategory(null)}
-          onSave={(updated: Category) =>
-            setCategories((prev) =>
-              prev.map((c) => (c.id === updated.id ? updated : c))
-            )
-          }
+          onSaved={loadCategories}
         />
       )}
 
       {deleteId && (
         <DeleteModal
           onClose={() => setDeleteId(null)}
-          onDelete={() => {
-            setCategories((prev) => prev.filter((c) => c.id !== deleteId));
-            setDeleteId(null);
-          }}
+          onDelete={onDeleteCategory}
         />
       )}
     </div>
   );
 }
 
-/* ------------------ ADD CATEGORY MODAL ------------------ */
-function AddCategoryModal({ onClose, onSave }: any) {
-  const [name, setName] = useState("");
-  const [active, setActive] = useState(true);
+/* ===================================================== */
+/* ===================== MODALS ======================== */
+/* ===================================================== */
 
-  function add() {
-    // DEMO MODE: Backend API call commented out
-    // In production, send new category to API
-    onSave({ id: Date.now(), name, status: active });
+function AddCategoryModal({ onClose, onSaved }: any) {
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState(true);
+
+  async function add() {
+    await createCategory({ name, status });
     onClose();
+    onSaved();
   }
 
   return (
     <ModalLayout title="Add New Category" onClose={onClose}>
-      <label className="text-sm">Category Name</label>
       <input
-        className="border border-gray-200/100 w-full p-2 rounded mt-1 mb-3"
+        className="border w-full p-2 rounded mb-4"
+        placeholder="Category name"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
 
-      <label className="text-sm block mb-1">Status</label>
-      <label className="relative inline-flex items-center cursor-pointer">
+      <label className="flex items-center gap-3">
         <input
           type="checkbox"
-          checked={active}
-          onChange={() => setActive(!active)}
-          className="sr-only peer"
+          checked={status}
+          onChange={() => setStatus(!status)}
         />
-        <div className="w-12 h-6 bg-gray-300 rounded-full peer peer-checked:bg-red-600 transition"></div>
-        <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition peer-checked:translate-x-6"></div>
+        Active
       </label>
 
       <div className="flex justify-end gap-3 mt-6">
-        <button className="px-4 py-2 bg-gray-200 rounded" onClick={onClose}>
-          Cancel
-        </button>
-        <button className="px-6 py-2 bg-red-500 text-white rounded" onClick={add}>
+        <button onClick={onClose}>Cancel</button>
+        <button onClick={add} className="bg-red-500 text-white px-5 py-2 rounded">
           Add
         </button>
       </div>
@@ -244,42 +273,36 @@ function AddCategoryModal({ onClose, onSave }: any) {
   );
 }
 
-/* ------------------ EDIT CATEGORY ------------------ */
-function EditCategoryModal({ cat, onClose, onSave }: any) {
+function EditCategoryModal({ cat, onClose, onSaved }: any) {
   const [name, setName] = useState(cat.name);
-  const [active, setActive] = useState(cat.status);
+  const [status, setStatus] = useState(cat.status);
 
-  function save() {
-    onSave({ ...cat, name, status: active });
+  async function save() {
+    await updateCategory(cat._id, { name, status });
     onClose();
+    onSaved();
   }
 
   return (
     <ModalLayout title="Edit Category" onClose={onClose}>
-      <label className="text-sm">Category Name</label>
       <input
-        className="border border-gray-200/100 w-full p-2 rounded mt-1 mb-3"
+        className="border w-full p-2 rounded mb-4"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
 
-      <label className="text-sm block mb-1">Status</label>
-      <label className="relative inline-flex items-center cursor-pointer">
+      <label className="flex items-center gap-3">
         <input
           type="checkbox"
-          checked={active}
-          onChange={() => setActive(!active)}
-          className="sr-only peer"
+          checked={status}
+          onChange={() => setStatus(!status)}
         />
-        <div className="w-12 h-6 bg-gray-300 rounded-full peer peer-checked:bg-red-600 transition"></div>
-        <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition peer-checked:translate-x-6"></div>
+        Active
       </label>
 
       <div className="flex justify-end gap-3 mt-6">
-        <button className="px-4 py-2 bg-gray-200 rounded" onClick={onClose}>
-          Cancel
-        </button>
-        <button className="px-6 py-2 bg-red-500 text-white rounded" onClick={save}>
+        <button onClick={onClose}>Cancel</button>
+        <button onClick={save} className="bg-red-500 text-white px-5 py-2 rounded">
           Save
         </button>
       </div>
@@ -287,19 +310,18 @@ function EditCategoryModal({ cat, onClose, onSave }: any) {
   );
 }
 
-/* ------------------ DELETE CONFIRM ------------------ */
 function DeleteModal({ onClose, onDelete }: any) {
   return (
     <ModalLayout title="Delete Category?" onClose={onClose}>
-      <p className="text-sm text-gray-600 text-center">
-        Are you sure? This action can't be undone.
+      <p className="text-center text-gray-600">
+        This action cannot be undone.
       </p>
-
-      <div className="flex justify-center gap-3 mt-6">
-        <button className="px-4 py-2 bg-gray-200 rounded" onClick={onClose}>
-          Cancel
-        </button>
-        <button className="px-6 py-2 bg-red-500 text-white rounded" onClick={onDelete}>
+      <div className="flex justify-center gap-4 mt-6">
+        <button onClick={onClose}>Cancel</button>
+        <button
+          onClick={onDelete}
+          className="bg-red-500 text-white px-5 py-2 rounded"
+        >
           Delete
         </button>
       </div>
@@ -307,13 +329,12 @@ function DeleteModal({ onClose, onDelete }: any) {
   );
 }
 
-/* ------------------  REUSABLE MODAL WRAPPER ------------------ */
 function ModalLayout({ title, onClose, children }: any) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white p-6 rounded-xl w-[420px] shadow-xl">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="font-semibold text-lg">{title}</h2>
+      <div className="bg-white w-[420px] p-6 rounded-xl">
+        <div className="flex justify-between mb-4">
+          <h2 className="font-semibold">{title}</h2>
           <button onClick={onClose}>✕</button>
         </div>
         {children}

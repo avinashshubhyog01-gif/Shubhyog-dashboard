@@ -18,15 +18,19 @@ function getAuthHeaders(): HeadersInit {
 }
 
 function handleAuthError(status: number) {
-  if (status === 401 || status === 403) {
-    // 🔐 Token invalid / expired / role mismatch
+  // ONLY logout if token is invalid
+  if (status === 401) {
     localStorage.removeItem("authToken");
     localStorage.removeItem("userRole");
-
-    // Redirect safely
     window.location.href = "/login";
   }
+
+  // 403 = permission issue → DO NOT LOGOUT
+  if (status === 403) {
+    throw new Error("FORBIDDEN");
+  }
 }
+
 
 /* =====================================================
    LIST BOOKINGS

@@ -1,9 +1,15 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { createAttendee } from "../services/attendeeService";
 
 const AddNewAttendee: React.FC = () => {
-  const [photo, setPhoto] = useState<File | null>(null);
   const navigate = useNavigate();
+
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -16,13 +22,36 @@ const AddNewAttendee: React.FC = () => {
     if (file) setPhoto(file);
   };
 
+  const handleSubmit = async () => {
+    if (!name || !phone) {
+      alert("Name and phone are required");
+      return;
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append("name", name);
+      formData.append("phone", phone);
+      formData.append("email", email);
+      formData.append("address", address);
+      if (photo) formData.append("image", photo);
+
+      await createAttendee(formData);
+      navigate(-1);
+    } catch (err: any) {
+      alert(err.message || "Failed to add attendee");
+    }
+  };
+
   return (
     <div className="px-10 py-6 overflow-auto w-full">
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">
           Attendees /
-          <span className="text-gray-400 text-base ml-1">Add New Attendee</span>
+          <span className="text-gray-400 text-base ml-1">
+            Add New Attendee
+          </span>
         </h2>
 
         <div className="flex items-center gap-3">
@@ -32,7 +61,10 @@ const AddNewAttendee: React.FC = () => {
           >
             Cancel
           </button>
-          <button className="px-6 py-2 rounded-full bg-orange-500 text-white font-medium hover:bg-orange-600">
+          <button
+            onClick={handleSubmit}
+            className="px-6 py-2 rounded-full bg-orange-500 text-white font-medium hover:bg-orange-600"
+          >
             Add
           </button>
         </div>
@@ -47,6 +79,8 @@ const AddNewAttendee: React.FC = () => {
         <div>
           <label className="text-gray-600 text-sm">Attendee Name</label>
           <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             className="mt-1 w-full border border-gray-200/100 rounded-lg px-3 py-2 outline-none focus:border-orange-500"
             placeholder="Rohit Mehta"
           />
@@ -55,6 +89,8 @@ const AddNewAttendee: React.FC = () => {
         <div>
           <label className="text-gray-600 text-sm">Mobile Number</label>
           <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
             className="mt-1 w-full border border-gray-200/100 rounded-lg px-3 py-2 outline-none focus:border-orange-500"
             placeholder="+91 79923 01233"
           />
@@ -63,6 +99,8 @@ const AddNewAttendee: React.FC = () => {
         <div>
           <label className="text-gray-600 text-sm">Email Address</label>
           <input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             className="mt-1 w-full border border-gray-200/100 rounded-lg px-3 py-2 outline-none focus:border-orange-500"
             placeholder="rohit.mehta@gmail.com"
           />
@@ -71,6 +109,8 @@ const AddNewAttendee: React.FC = () => {
         <div>
           <label className="text-gray-600 text-sm">Address</label>
           <input
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
             className="mt-1 w-full border border-gray-200/100 rounded-lg px-3 py-2 outline-none focus:border-orange-500"
             placeholder="15 Circular Road, Ranchi, Jharkhand - 834001"
           />
@@ -98,7 +138,9 @@ const AddNewAttendee: React.FC = () => {
               </label>{" "}
               to upload
             </p>
-            <p className="text-xs text-gray-400">Supported formats: Jpeg, png</p>
+            <p className="text-xs text-gray-400">
+              Supported formats: Jpeg, png
+            </p>
           </>
         )}
       </div>

@@ -24,14 +24,19 @@ function getAuthHeaders(): HeadersInit {
 }
 
 function handleAuthError(status: number) {
-  if (status === 401 || status === 403) {
+  // ONLY logout if token is invalid
+  if (status === 401) {
     localStorage.removeItem("authToken");
     localStorage.removeItem("userRole");
-
-    // force clean redirect
     window.location.href = "/login";
   }
+
+  // 403 = permission issue → DO NOT LOGOUT
+  if (status === 403) {
+    throw new Error("FORBIDDEN");
+  }
 }
+
 
 /* ================= GET ================= */
 

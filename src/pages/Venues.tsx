@@ -14,6 +14,20 @@ type VenueUI = {
   price: string;
 };
 
+/* ---------------- IMAGE RESOLVER ---------------- */
+/* 🔥 Single source of truth for image URLs */
+const resolveImageUrl = (image?: string) => {
+  if (!image) return "https://via.placeholder.com/400x300?text=No+Image";
+
+  if (image.startsWith("http")) return image;
+
+  if (image.startsWith("/uploads")) {
+    return `${environment.apiUrl}${image}`;
+  }
+
+  return `${environment.apiUrl}/uploads/${image}`;
+};
+
 const Venues = () => {
   const navigate = useNavigate();
   const [venueList, setVenueList] = useState<VenueUI[]>([]);
@@ -29,11 +43,9 @@ const Venues = () => {
         id: v._id,
         name: v.name,
         category: v.category,
-        image: v.image.startsWith("http")
-          ? v.image
-          : `${environment.imageApiUrl}/${v.image}`,
+        image: resolveImageUrl(v.image),
         address: v.address,
-        price: `₹${v.price.toLocaleString("en-IN")}`,
+        price: `₹${Number(v.price || 0).toLocaleString("en-IN")}`,
       }));
 
       setVenueList(formatted);
@@ -96,8 +108,13 @@ const Venues = () => {
             <div className="relative h-52 w-full">
               <img
                 src={venue.image}
-                className="w-full h-full object-cover"
                 alt={venue.name}
+                className="w-full h-full object-cover"
+                loading="lazy"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src =
+                    "https://via.placeholder.com/400x300?text=No+Image";
+                }}
               />
 
               <span className="absolute top-3 left-3 bg-white text-gray-800 text-xs font-medium rounded-full px-3 py-1">
@@ -108,13 +125,13 @@ const Venues = () => {
               <div className="absolute top-3 right-3 flex gap-2">
                 <button
                   onClick={() => navigate(`/venues/edit/${venue.id}`)}
-                  className="bg-white rounded-full p-2 shadow hover:bg-gray-100 text-gray-700 cursor-pointer"
+                  className="bg-white rounded-full p-2 shadow hover:bg-gray-100 text-gray-700"
                 >
                   <Edit size={15} />
                 </button>
                 <button
                   onClick={() => handleDelete(venue.id)}
-                  className="bg-white rounded-full p-2 shadow hover:bg-gray-100 text-red-500 cursor-pointer"
+                  className="bg-white rounded-full p-2 shadow hover:bg-gray-100 text-red-500"
                 >
                   <Trash2 size={15} />
                 </button>
@@ -139,7 +156,7 @@ const Venues = () => {
         ))}
       </div>
 
-      {/* PAGINATION (UI ONLY FOR NOW) */}
+      {/* PAGINATION */}
       <div className="flex justify-between items-center text-sm text-gray-500 mt-6">
         <span>
           Showing {(page - 1) * 10 + 1} to{" "}

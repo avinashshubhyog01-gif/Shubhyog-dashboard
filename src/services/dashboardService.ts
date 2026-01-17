@@ -1,44 +1,38 @@
 import { environment } from "../environments/environment";
+import { authFetch } from "../utils/authFetch";
 
-/* ---------------- DASHBOARD STATS ---------------- */
-
+/* ================= DASHBOARD STATS ================= */
 export async function fetchDashboardStats() {
-  const token = localStorage.getItem("authToken");
-
-  const res = await fetch(`${environment.apiUrl}/dashboard/stats`, {
-    method: "GET",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-  });
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch dashboard stats");
-  }
-
-  return res.json();
-}
-
-/* ---------------- REVENUE STATS ---------------- */
-
-export async function fetchRevenueStats(year: number) {
-  const token = localStorage.getItem("authToken");
-
-  const res = await fetch(
-    `${environment.apiUrl}/dashboard/revenue?year=${year}`,
+  const res = await authFetch(
+    `${environment.apiUrl}/dashboard/stats`,
     {
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     }
   );
 
+  const data = await res.json();
+
   if (!res.ok) {
-    throw new Error("Failed to fetch revenue stats");
+    throw new Error(data?.message || "Failed to fetch dashboard stats");
   }
 
-  return res.json();
+  return data;
 }
-        
+
+/* ================= REVENUE STATS ================= */
+export async function fetchRevenueStats(year: number) {
+  const res = await authFetch(
+    `${environment.apiUrl}/dashboard/revenue?year=${year}`,
+    {
+      method: "GET",
+    }
+  );
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data?.message || "Failed to fetch revenue stats");
+  }
+
+  return data;
+}
