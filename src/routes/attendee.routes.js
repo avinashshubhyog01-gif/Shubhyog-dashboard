@@ -7,7 +7,8 @@ import {
   deleteAttendee,
 } from "../controllers/attendee.controller.js";
 
-import { attendeeUpload } from "../utils/multerConfig.js";
+// Reuse bannerUpload config for attendees until a dedicated config exists
+import { bannerUpload as attendeeUpload } from "../utils/multerConfig.js";
 
 const router = express.Router();
 

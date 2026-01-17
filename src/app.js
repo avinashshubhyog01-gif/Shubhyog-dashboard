@@ -18,19 +18,7 @@ import attendeeRoutes from "./routes/attendee.routes.js";
 
 const app = express();
 
-/* ================= CORS ================= */
-/* FIXED: supports credentials properly */
-app.use(
-  cors({
-    origin: [
-      "http://localhost:5173", // Vite
-      "http://localhost:3000", // React (if any)
-    ],
-    credentials: true,
-  })
-);
-
-/* ================= MIDDLEWARE ================= */
+app.use(cors());
 app.use(express.json());
 
 /* ================= STATIC FILES ================= */
