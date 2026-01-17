@@ -1,12 +1,10 @@
 import jwt from "jsonwebtoken";
 
-/**
- * Generate JWT token
- * ENFORCES required fields
- */
+const JWT_SECRET = process.env.JWT_SECRET || "shubhyog_secret";
+
 function generateToken(user) {
-  if (!user || !user.role) {
-    throw new Error("JWT generation failed: role is required");
+  if (!user || !user.roles || !user.roles.length) {
+    throw new Error("JWT generation failed: roles missing");
   }
 
   const JWT_SECRET = process.env.JWT_SECRET;
@@ -16,18 +14,15 @@ function generateToken(user) {
 
   return jwt.sign(
     {
-      id: user.id || user._id || user.mobile, // always present
+      id: user._id,
       mobile: user.mobile,
-      role: user.role.toLowerCase(), // 🔥 normalize role
+      roles: user.roles, // ✅ ARRAY
     },
     JWT_SECRET,
     { expiresIn: "7d" }
   );
 }
 
-/**
- * Verify JWT token
- */
 function verifyToken(token) {
   const JWT_SECRET = process.env.JWT_SECRET;
   if (!JWT_SECRET) {

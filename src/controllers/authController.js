@@ -1,6 +1,6 @@
 // ================== IMPORTS ==================
 import otpUtil from "../utils/otp.js";
-const { generateOtp, sendOtpMsg91 } = otpUtil;
+const { generateOtp } = otpUtil;
 
 import jwtUtil from "../utils/jwt.js";
 const { generateToken } = jwtUtil;
@@ -8,74 +8,120 @@ const { generateToken } = jwtUtil;
 import Otp from "../models/Otp.js";
 import User from "../models/User.js";
 
-import { OAuth2Client } from "google-auth-library";
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+// ================== CONSTANTS ==================
+const SUPERADMIN_MOBILE = String(
+  process.env.SUPERADMIN_MOBILE || "9999999999"
+);
 
-const SUPERADMIN_MOBILE = process.env.SUPERADMIN_MOBILE || "9999999999";
+// ================== HELPERS ==================
+async function issueOtp(mobile, role, otpLength = 6) {
+  const otp = String(generateOtp(otpLength));
+  await Otp.deleteMany({ mobile, role });
+  await Otp.create({ mobile, otp, role });
+  return otp;
+}
+
+async function verifyOtpRecord(mobile, otp, role) {
+  const record = await Otp.findOne({ mobile, otp, role });
+  if (!record) return false;
+  await Otp.deleteMany({ mobile, role });
+  return true;
+}
+
+async function findOrCreateUserWithRole(mobile, role) {
+  let user = await User.findOne({ mobile });
+
+  if (!user) {
+    user = await User.create({
+      mobile,
+      roles: [role],
+    });
+    return user;
+  }
+
+  // ❗ Prevent role hijacking for SuperAdmin number
+  if (
+    mobile === SUPERADMIN_MOBILE &&
+    role !== "superadmin"
+  ) {
+    throw new Error("SUPERADMIN_ROLE_LOCKED");
+  }
+
+  if (!user.roles.includes(role)) {
+    user.roles.push(role);
+    await user.save();
+  }
+
+  return user;
+}
 
 // =====================================================
 // USER OTP LOGIN
 // =====================================================
 export async function requestUserOtp(req, res) {
-  const { mobile, otpLength } = req.body;
-  if (!mobile) return res.status(400).json({ error: "Mobile required" });
+  try {
+    const { mobile, otpLength } = req.body;
+    if (!mobile) {
+      return res.status(400).json({ message: "Mobile required" });
+    }
 
-  const otp = String(generateOtp(otpLength === 4 ? 4 : 6));
+    const otp = await issueOtp(String(mobile), "user", otpLength === 4 ? 4 : 6);
+    console.log(`OTP for USER ${mobile}: ${otp}`);
 
-  await Otp.deleteMany({ mobile: String(mobile), role: "user" });
-  await Otp.create({ mobile: String(mobile), otp, role: "user" });
-
-  console.log(`OTP for USER ${mobile}: ${otp}`);
-  res.json({ message: "OTP sent to user" });
+    res.json({ message: "OTP sent to user" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to send OTP" });
+  }
 }
 
 export async function verifyUserOtp(req, res) {
-  const { mobile, otp } = req.body;
+  try {
+    const { mobile, otp } = req.body;
 
-  const record = await Otp.findOne({
-    mobile: String(mobile),
-    otp: String(otp),
-    role: "user",
-  });
+    const valid = await verifyOtpRecord(
+      String(mobile),
+      String(otp),
+      "user"
+    );
+    if (!valid) {
+      return res.status(401).json({ message: "Invalid OTP" });
+    }
 
-  if (!record) return res.status(401).json({ error: "Invalid OTP" });
+    const user = await findOrCreateUserWithRole(String(mobile), "user");
+    const token = generateToken(user);
 
-  await Otp.deleteMany({ mobile: String(mobile), role: "user" });
-
-  let user = await User.findOne({ mobile: String(mobile), role: "user" });
-  if (!user) user = await User.create({ mobile: String(mobile), role: "user" });
-
-  const token = generateToken({
-    id: user._id,
-    mobile: user.mobile,
-    role: user.role,
-  });
-
-  res.json({ message: "User verified", token });
+    res.json({ message: "User verified", token });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Login failed" });
+  }
 }
 
 // =====================================================
-// SUPER ADMIN OTP LOGIN (FIXED)
+// SUPER ADMIN OTP LOGIN (LOCKED & SAFE)
 // =====================================================
 export async function requestSuperAdminOtp(req, res) {
-  const { mobile } = req.body;
+  try {
+    const { mobile } = req.body;
 
-  if (String(mobile) !== SUPERADMIN_MOBILE) {
-    return res.status(403).json({ message: "Only SuperAdmin allowed" });
+    if (String(mobile) !== SUPERADMIN_MOBILE) {
+      return res.status(403).json({
+        message: "Only SuperAdmin number is allowed",
+      });
+    }
+
+    const otp = await issueOtp(String(mobile), "superadmin");
+    console.log(`OTP for SUPERADMIN ${mobile}: ${otp}`);
+
+    res.json({ message: "OTP sent to SuperAdmin" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to send OTP" });
   }
-
-  const otp = String(generateOtp());
-
-  await Otp.deleteMany({ mobile: String(mobile), role: "superadmin" });
-  await Otp.create({ mobile: String(mobile), otp, role: "superadmin" });
-
-  console.log(`OTP for SUPERADMIN ${mobile}: ${otp}`);
-  res.json({ message: "OTP sent to SuperAdmin" });
 }
 
 export async function verifySuperAdminOtp(req, res) {
-  const { mobile, otp } = req.body;
-
   try {
     // IMPORTANT: Convert mobile to String for exact match
     const record = await Otp.findOne({ 
@@ -94,54 +140,42 @@ export async function verifySuperAdminOtp(req, res) {
     await Otp.deleteMany({ mobile: String(mobile), role: "superadmin" });
 
     // Use findOneAndUpdate with upsert to atomically find-or-create
-    const user = await User.findOneAndUpdate(
-      { mobile: String(mobile), role: "superadmin" },
-      { mobile: String(mobile), role: "superadmin" },
-      { upsert: true, new: true } // upsert: create if not exists, new: return updated doc
-    );
+    // const user = await User.findOneAndUpdate(
+    //   { mobile: String(mobile), role: "superadmin" },
+    //   { upsert: true, new: true } // upsert: create if not exists, new: return updated doc
+    // );
 
     // console.log("Super admin user ensured - Mobile:", user.mobile, "ID:", user._id);
 
-    const token = generateToken({
-      id: user._id,
-      mobile: user.mobile,
-      role: user.role,
-    });
+    const valid = await verifyOtpRecord(
+      String(mobile),
+      String(otp),
+      "superadmin"
+    );
+    if (!valid) {
+      return res.status(401).json({ message: "Invalid OTP" });
+    }
 
-    return res.json({
-      message: "Super admin OTP verified.",
+    const user = await findOrCreateUserWithRole(
+      String(mobile),
+      "superadmin"
+    );
+
+    const token = generateToken(user);
+
+    res.json({
+      message: "SuperAdmin login successful",
       token,
     });
-
   } catch (err) {
-    console.error("verifySuperAdminOtp error:", err);
-
-    // Handle duplicate key errors gracefully
-    if (err.code === 11000) {
-      // Try to find existing user and return token
-      try {
-        const existingUser = await User.findOne({ mobile: String(mobile), role: "superadmin" });
-        if (existingUser) {
-          const token = generateToken({
-            id: existingUser._id,
-            mobile: existingUser.mobile,
-            role: existingUser.role,
-          });
-          return res.json({
-            message: "Super admin OTP verified.",
-            token,
-          });
-        }
-      } catch (findErr) {
-        console.error("Error finding existing user:", findErr);
-      }
-      
-      return res.status(409).json({
-        message: "Super admin already exists. Please login.",
+    if (err.message === "SUPERADMIN_ROLE_LOCKED") {
+      return res.status(403).json({
+        message: "SuperAdmin role cannot be changed",
       });
     }
 
-    res.status(500).json({ error: "Failed to verify OTP" });
+    console.error(err);
+    res.status(500).json({ message: "Login failed" });
   }
 }
 
@@ -149,67 +183,58 @@ export async function verifySuperAdminOtp(req, res) {
 // BANQUET ADMIN OTP LOGIN
 // =====================================================
 export async function requestBanquetAdminOtp(req, res) {
-  const { mobile } = req.body;
-  if (!mobile) return res.status(400).json({ message: "Mobile required" });
+  try {
+    const { mobile } = req.body;
+    if (!mobile) {
+      return res.status(400).json({ message: "Mobile required" });
+    }
 
-  const otp = String(generateOtp());
+    // ❌ Prevent SuperAdmin number misuse
+    if (String(mobile) === SUPERADMIN_MOBILE) {
+      return res.status(403).json({
+        message: "SuperAdmin number cannot login as BanquetAdmin",
+      });
+    }
 
-  await Otp.deleteMany({ mobile: String(mobile), role: "banquetadmin" });
-  await Otp.create({ mobile: String(mobile), otp, role: "banquetadmin" });
+    const otp = await issueOtp(String(mobile), "banquetadmin");
+    console.log(`OTP for BANQUET ADMIN ${mobile}: ${otp}`);
 
-  console.log(`OTP for BANQUET ADMIN ${mobile}: ${otp}`);
-  res.json({ message: "OTP sent to BanquetAdmin" });
+    res.json({ message: "OTP sent to BanquetAdmin" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Failed to send OTP" });
+  }
 }
 
 export async function verifyBanquetAdminOtp(req, res) {
-  const { mobile, otp } = req.body;
-
   try {
-    const record = await Otp.findOne({
-      mobile: String(mobile),
-      otp: String(otp),
-      role: "banquetadmin",
-    });
+    const { mobile, otp } = req.body;
 
-    if (!record) return res.status(401).json({ error: "Invalid OTP" });
-
-    await Otp.deleteMany({ mobile: String(mobile), role: "banquetadmin" });
-
-    // Use findOneAndUpdate with upsert to atomically find-or-create
-    const user = await User.findOneAndUpdate(
-      { mobile: String(mobile), role: "banquetadmin" },
-      { mobile: String(mobile), role: "banquetadmin" },
-      { upsert: true, new: true }
-    );
-
-    const token = generateToken({
-      id: user._id,
-      mobile: user.mobile,
-      role: user.role,
-    });
-
-    res.json({ success: true, token });
-  } catch (err) {
-    console.error("verifyBanquetAdminOtp error:", err);
-
-    if (err.code === 11000) {
-      try {
-        const existingUser = await User.findOne({ mobile: String(mobile), role: "banquetadmin" });
-        if (existingUser) {
-          const token = generateToken({
-            id: existingUser._id,
-            mobile: existingUser.mobile,
-            role: existingUser.role,
-          });
-          return res.json({ success: true, token });
-        }
-      } catch (findErr) {
-        console.error("Error finding existing user:", findErr);
-      }
-      
-      return res.status(409).json({ error: "Banquet admin already exists. Please login." });
+    if (String(mobile) === SUPERADMIN_MOBILE) {
+      return res.status(403).json({
+        message: "SuperAdmin number cannot login as BanquetAdmin",
+      });
     }
 
-    res.status(500).json({ error: "Failed to verify OTP" });
+    const valid = await verifyOtpRecord(
+      String(mobile),
+      String(otp),
+      "banquetadmin"
+    );
+    if (!valid) {
+      return res.status(401).json({ message: "Invalid OTP" });
+    }
+
+    const user = await findOrCreateUserWithRole(
+      String(mobile),
+      "banquetadmin"
+    );
+
+    const token = generateToken(user);
+
+    res.json({ message: "BanquetAdmin login successful", token });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Login failed" });
   }
 }
