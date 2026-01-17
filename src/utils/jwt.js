@@ -1,8 +1,5 @@
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "shubhyog_secret";
-console.log("JWT_SECRET IN jwt.js:", JWT_SECRET);
-
 /**
  * Generate JWT token
  * ENFORCES required fields
@@ -10,6 +7,11 @@ console.log("JWT_SECRET IN jwt.js:", JWT_SECRET);
 function generateToken(user) {
   if (!user || !user.role) {
     throw new Error("JWT generation failed: role is required");
+  }
+
+  const JWT_SECRET = process.env.JWT_SECRET;
+  if (!JWT_SECRET) {
+    throw new Error("JWT_SECRET is not set in environment variables");
   }
 
   return jwt.sign(
@@ -27,6 +29,10 @@ function generateToken(user) {
  * Verify JWT token
  */
 function verifyToken(token) {
+  const JWT_SECRET = process.env.JWT_SECRET;
+  if (!JWT_SECRET) {
+    throw new Error("JWT_SECRET is not set in environment variables");
+  }
   return jwt.verify(token, JWT_SECRET);
 }
 

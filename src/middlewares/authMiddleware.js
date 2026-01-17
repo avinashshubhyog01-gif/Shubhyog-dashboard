@@ -1,8 +1,6 @@
 // shubhyog_backend/src/middlewares/authMiddleware.js
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "shubhyog_secret";
-
 /* =====================================================
    PROTECT – VERIFY JWT
 ===================================================== */
@@ -15,7 +13,21 @@ export const protect = (req, res, next) => {
     req.headers.authorization.startsWith("Bearer ")
   ) {
     try {
-      token = req.headers.authorization.split(" ")[1];
+      // Extract and trim token (remove whitespace)
+      token = req.headers.authorization.split(" ")[1].trim();
+
+      // READ JWT_SECRET at request time (not module load time)
+      const JWT_SECRET = process.env.JWT_SECRET;
+
+      // Debug: log token details
+      // console.log("Token received:", token.substring(0, 20) + "...");
+      // console.log("JWT_SECRET exists:", !!JWT_SECRET);
+
+      if (!JWT_SECRET) {
+        return res.status(500).json({
+          message: "Server error: JWT_SECRET not configured",
+        });
+      }
 
       const decoded = jwt.verify(token, JWT_SECRET);
 

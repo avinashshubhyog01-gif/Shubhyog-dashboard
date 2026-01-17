@@ -77,23 +77,30 @@ export async function verifySuperAdminOtp(req, res) {
   const { mobile, otp } = req.body;
 
   try {
-    const record = await Otp.findOne({ mobile, otp, role: "superadmin" });
+    // IMPORTANT: Convert mobile to String for exact match
+    const record = await Otp.findOne({ 
+      mobile: String(mobile), 
+      otp: String(otp), 
+      role: "superadmin" 
+    });
+    
+    // console.log("OTP Lookup - Mobile:", String(mobile), "OTP:", String(otp), "Found:", !!record);
+    
     if (!record) {
       return res.status(401).json({ error: "Invalid OTP" });
     }
 
     // OTP is valid → delete it
-    await Otp.deleteMany({ mobile, role: "superadmin" });
+    await Otp.deleteMany({ mobile: String(mobile), role: "superadmin" });
 
-    // 🔥 FIND, DO NOT CREATE AGAIN
-    let user = await User.findOne({ mobile, role: "superadmin" });
+    // Use findOneAndUpdate with upsert to atomically find-or-create
+    const user = await User.findOneAndUpdate(
+      { mobile: String(mobile), role: "superadmin" },
+      { mobile: String(mobile), role: "superadmin" },
+      { upsert: true, new: true } // upsert: create if not exists, new: return updated doc
+    );
 
-    if (!user) {
-      user = await User.create({
-        mobile,
-        role: "superadmin",
-      });
-    }
+    // console.log("Super admin user ensured - Mobile:", user.mobile, "ID:", user._id);
 
     const token = generateToken({
       id: user._id,
@@ -109,10 +116,28 @@ export async function verifySuperAdminOtp(req, res) {
   } catch (err) {
     console.error("verifySuperAdminOtp error:", err);
 
-    // 👇 VERY IMPORTANT
+    // Handle duplicate key errors gracefully
     if (err.code === 11000) {
+      // Try to find existing user and return token
+      try {
+        const existingUser = await User.findOne({ mobile: String(mobile), role: "superadmin" });
+        if (existingUser) {
+          const token = generateToken({
+            id: existingUser._id,
+            mobile: existingUser.mobile,
+            role: existingUser.role,
+          });
+          return res.json({
+            message: "Super admin OTP verified.",
+            token,
+          });
+        }
+      } catch (findErr) {
+        console.error("Error finding existing user:", findErr);
+      }
+      
       return res.status(409).json({
-        message: "Super admin already exists. Please retry OTP.",
+        message: "Super admin already exists. Please login.",
       });
     }
 
@@ -139,33 +164,52 @@ export async function requestBanquetAdminOtp(req, res) {
 export async function verifyBanquetAdminOtp(req, res) {
   const { mobile, otp } = req.body;
 
-  const record = await Otp.findOne({
-    mobile: String(mobile),
-    otp: String(otp),
-    role: "banquetadmin",
-  });
-
-  if (!record) return res.status(401).json({ error: "Invalid OTP" });
-
-  await Otp.deleteMany({ mobile: String(mobile), role: "banquetadmin" });
-
-  let user = await User.findOne({
-    mobile: String(mobile),
-    role: "banquetadmin",
-  });
-
-  if (!user) {
-    user = await User.create({
+  try {
+    const record = await Otp.findOne({
       mobile: String(mobile),
+      otp: String(otp),
       role: "banquetadmin",
     });
+
+    if (!record) return res.status(401).json({ error: "Invalid OTP" });
+
+    await Otp.deleteMany({ mobile: String(mobile), role: "banquetadmin" });
+
+    // Use findOneAndUpdate with upsert to atomically find-or-create
+    const user = await User.findOneAndUpdate(
+      { mobile: String(mobile), role: "banquetadmin" },
+      { mobile: String(mobile), role: "banquetadmin" },
+      { upsert: true, new: true }
+    );
+
+    const token = generateToken({
+      id: user._id,
+      mobile: user.mobile,
+      role: user.role,
+    });
+
+    res.json({ success: true, token });
+  } catch (err) {
+    console.error("verifyBanquetAdminOtp error:", err);
+
+    if (err.code === 11000) {
+      try {
+        const existingUser = await User.findOne({ mobile: String(mobile), role: "banquetadmin" });
+        if (existingUser) {
+          const token = generateToken({
+            id: existingUser._id,
+            mobile: existingUser.mobile,
+            role: existingUser.role,
+          });
+          return res.json({ success: true, token });
+        }
+      } catch (findErr) {
+        console.error("Error finding existing user:", findErr);
+      }
+      
+      return res.status(409).json({ error: "Banquet admin already exists. Please login." });
+    }
+
+    res.status(500).json({ error: "Failed to verify OTP" });
   }
-
-  const token = generateToken({
-    id: user._id,
-    mobile: user.mobile,
-    role: user.role,
-  });
-
-  res.json({ success: true, token });
 }
