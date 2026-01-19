@@ -109,25 +109,24 @@ export async function verifyUserOtp(req, res) {
 // =====================================================
 export async function requestSuperAdminOtp(req, res) {
   try {
-  const { mobile } = req.body;
+    const { mobile } = req.body;
 
-  if (String(mobile) !== SUPERADMIN_MOBILE) {
+    if (String(mobile) !== SUPERADMIN_MOBILE) {
       return res.status(403).json({
         message: "Only SuperAdmin number is allowed",
       });
-  }
+    }
 
     const otp = await issueOtp(String(mobile), "superadmin");
 
-    // 👇 DEV MODE: send OTP in response
-    if (process.env.NODE_ENV !== "production") {
+    // ✅ SAFE DEV FLAG (works on AWS too)
+    if (process.env.SHOW_OTP_IN_RESPONSE === "true") {
       return res.json({
-        message: "OTP sent to SuperAdmin (DEV MODE)",
-        otp, // ⚠️ frontend will show alert
+        message: "OTP sent (DEBUG MODE)",
+        otp,
       });
     }
 
-    // ✅ PROD MODE: never expose OTP
     res.json({ message: "OTP sent to SuperAdmin" });
 
   } catch (err) {
