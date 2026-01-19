@@ -47,7 +47,7 @@ import LogoIconManager from "./pages/content/LogoIconManager";
 import AppColorTheme from "./pages/content/AppColorTheme";
 
 /* -------- AUTH -------- */
-import ProtectedRoute from "./components/ProtectedRoute";
+// import ProtectedRoute from "./components/ProtectedRoute";
 
 export default function App() {
   return (
@@ -62,9 +62,9 @@ export default function App() {
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute>
+            // <ProtectedRoute>
               <Dashboard />
-            </ProtectedRoute>
+            // </ProtectedRoute>
           }
         />
 

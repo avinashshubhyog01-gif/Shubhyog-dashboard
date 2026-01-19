@@ -27,49 +27,53 @@ export function Login() {
   }
 }, [navigate]);
 
+const handleSubmit = async () => {
+  setErrorMessage("");
 
-  const handleSubmit = async () => {
-    setErrorMessage("");
+  if (!mobile) {
+    setErrorMessage("Please enter mobile number.");
+    return;
+  }
 
-    if (!mobile) {
-      setErrorMessage("Please enter mobile number.");
+  if (mobile.length !== 10) {
+    setErrorMessage("Mobile number must be exactly 10 digits.");
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const response = await sendOtp(role, mobile);
+
+    if (!response?.message) {
+      setErrorMessage(response?.error || "Failed to send OTP.");
       return;
     }
 
-    if (mobile.length !== 10) {
-      setErrorMessage("Mobile number must be exactly 10 digits.");
-      return;
+    // 👇 DEV MODE OTP POPUP
+    if (response.otp) {
+      alert(`OTP (DEV MODE): ${response.otp}`);
     }
 
-    try {
-      setLoading(true);
+    sessionStorage.setItem(
+      `otp_sent_${mobile}_${role}`,
+      Date.now().toString()
+    );
+    sessionStorage.setItem("login_mobile", mobile);
+    sessionStorage.setItem("login_role", role);
 
-      const response = await sendOtp(role, mobile);
+    navigate(`/otp?role=${role}`, { replace: true });
 
-      // backend-driven validation
-      if (!response?.message) {
-        setErrorMessage(response?.error || "Failed to send OTP.");
-        return;
-      }
+  } catch (err: any) {
+    console.error("OTP send error:", err);
+    setErrorMessage(
+      err?.message || "Server error. Please try again later."
+    );
+  } finally {
+    setLoading(false);
+  }
+};
 
-      // store OTP metadata securely (NOT in URL)
-      sessionStorage.setItem(
-        `otp_sent_${mobile}_${role}`,
-        Date.now().toString()
-      );
-      sessionStorage.setItem("login_mobile", mobile);
-      sessionStorage.setItem("login_role", role);
-
-     navigate(`/otp?role=${role}`, { replace: true });
-    } catch (err: any) {
-      console.error("OTP send error:", err);
-      setErrorMessage(
-        err?.message || "Server error. Please try again later."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-white px-6">
